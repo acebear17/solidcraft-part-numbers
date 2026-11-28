@@ -23,6 +23,27 @@ pub const ERROR_DISPLAY_NAME: &str = "enter a display name";
 pub const ERROR_ALREADY_SET_UP: &str = "this registry is already set up here";
 pub const ERROR_OWNED_ELSEWHERE: &str = "another install owns this registry; use Take over registry";
 
+// Default record types (§2.1). Written into a new registry's config; users may rename them.
+pub const TYPE_PART: &str = "Part";
+pub const TYPE_ASSEMBLY: &str = "Assembly";
+pub const TYPE_DRAWING: &str = "Drawing";
+pub const TYPE_PURCHASED: &str = "Purchased";
+pub const TYPE_DOCUMENT: &str = "Document";
+
+// The made-up "Meaningful" preset (§3.10): code list name and code descriptions.
+pub const PRESET_AREA: &str = "Area";
+pub const PRESET_MECHANICAL: &str = "Mechanical";
+pub const PRESET_FASTENERS: &str = "Fasteners";
+pub const PRESET_BRACKETS: &str = "Brackets";
+pub const PRESET_SHAFTS: &str = "Shafts";
+pub const PRESET_ELECTRICAL: &str = "Electrical";
+pub const PRESET_CABLES: &str = "Cables";
+pub const PRESET_CONNECTORS: &str = "Connectors";
+pub const PRESET_MOTORS: &str = "Motors";
+pub const PRESET_PACKAGING: &str = "Packaging";
+pub const PRESET_BOXES: &str = "Boxes";
+pub const PRESET_LABELS: &str = "Labels";
+
 // Number decoding (§3.9): `MS321-000123` → "Electrical › Alternator · #123".
 pub const EXPLAIN_SEPARATOR: &str = " · ";
 pub const EXPLAIN_CODE_SEPARATOR: &str = " › ";
@@ -72,6 +93,7 @@ impl core::fmt::Display for crate::error::Error {
             E::CodesTooDeep => f.write_str("code lists can nest only 8 levels deep"),
             E::TooManyCodes => f.write_str("this code list has too many codes"),
             E::CodeRemoved(v) => write!(f, "code {v:?} cannot be removed; retire it instead"),
+            E::TypeName(k) => write!(f, "type {k:?} needs a name of 1 to 40 characters"),
             E::TypeKey(k) => write!(f, "type key {k:?} may only use a–z, 0–9 and _"),
             E::TypePrefix(p) => write!(f, "type prefix {p:?} may only use A–Z and 0–9 (up to 8 characters)"),
             E::DuplicateType(k) => write!(f, "type {k:?} has the same key or prefix as another type"),

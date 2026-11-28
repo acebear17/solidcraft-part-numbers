@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::codes::{self, Code, CodeList, CodeStatus};
 use crate::counters::Counters;
 use crate::error::{Error, Result};
-use crate::record::{RecordType, SchemeRef};
+use crate::record::{RecordType, SchemeRef, check_types};
 use crate::strings;
 
 /// Name of the default scheme (§3.1).
@@ -803,22 +803,35 @@ impl SchemeBook {
         Ok(())
     }
 
+    /// Checks a type table against this book: the table itself ([`check_types`]) and that every
+    /// type's default scheme exists.
+    pub fn check_types(&self, types: &[RecordType]) -> Result<()> {
+        check_types(types)?;
+        for t in types {
+            self.latest(&t.scheme)?;
+        }
+        Ok(())
+    }
+
     /// The shipped presets (§3.10): "Simple" and the made-up "Meaningful" example.
     pub fn presets() -> Self {
         let area = CodeList {
-            name: "Area".into(),
+            name: strings::PRESET_AREA.into(),
             codes: vec![
-                Code::new("ME", "Mechanical").with(vec![
-                    Code::new("10", "Fasteners"),
-                    Code::new("20", "Brackets"),
-                    Code::new("30", "Shafts"),
+                Code::new("ME", strings::PRESET_MECHANICAL).with(vec![
+                    Code::new("10", strings::PRESET_FASTENERS),
+                    Code::new("20", strings::PRESET_BRACKETS),
+                    Code::new("30", strings::PRESET_SHAFTS),
                 ]),
-                Code::new("EL", "Electrical").with(vec![
-                    Code::new("10", "Cables"),
-                    Code::new("20", "Connectors"),
-                    Code::new("30", "Motors"),
+                Code::new("EL", strings::PRESET_ELECTRICAL).with(vec![
+                    Code::new("10", strings::PRESET_CABLES),
+                    Code::new("20", strings::PRESET_CONNECTORS),
+                    Code::new("30", strings::PRESET_MOTORS),
                 ]),
-                Code::new("PK", "Packaging").with(vec![Code::new("10", "Boxes"), Code::new("20", "Labels")]),
+                Code::new("PK", strings::PRESET_PACKAGING).with(vec![
+                    Code::new("10", strings::PRESET_BOXES),
+                    Code::new("20", strings::PRESET_LABELS),
+                ]),
             ],
         };
         let simple = Scheme {
@@ -835,7 +848,9 @@ impl SchemeBook {
             name: MEANINGFUL.into(),
             version: 1,
             segments: vec![
-                Segment::Code { list: "Area".into() },
+                Segment::Code {
+                    list: strings::PRESET_AREA.into(),
+                },
                 Segment::SubCode,
                 Segment::Fixed { text: "-".into() },
                 Segment::Seq { digits: 6 },
@@ -894,6 +909,13 @@ mod tests {
     #[test]
     fn presets_are_valid() {
         SchemeBook::presets().check().unwrap();
+        let book = SchemeBook::presets();
+        let mut types = crate::record::default_types();
+        book.check_types(&types).unwrap();
+        types[0].scheme = MEANINGFUL.into();
+        book.check_types(&types).unwrap();
+        types[0].scheme = "Missing".into();
+        assert!(book.check_types(&types).is_err());
     }
 
     #[test]

@@ -6,12 +6,16 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
+use crate::strings as s;
 
 /// Hidden internal running id (§2.2). Never shown as the part number.
 pub type RecordId = u64;
 
 /// Longest description, reason or note the core accepts, in characters.
 pub const MAX_TEXT: usize = 1000;
+
+/// Longest record type name, in characters.
+pub const MAX_TYPE_NAME: usize = 40;
 
 /// A record type (§2.1): Part, Assembly, Drawing, Purchased, Document, or a custom one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,16 +53,18 @@ impl RecordType {
 /// The five default types of §2.1, all enabled, all on the "Simple" scheme.
 pub fn default_types() -> Vec<RecordType> {
     vec![
-        RecordType::new("part", "Part", "PRT", true, true),
-        RecordType::new("assembly", "Assembly", "ASM", true, true),
-        RecordType::new("drawing", "Drawing", "DWG", true, true),
-        RecordType::new("purchased", "Purchased", "PUR", false, false),
-        RecordType::new("document", "Document", "DOC", false, true),
+        RecordType::new("part", s::TYPE_PART, "PRT", true, true),
+        RecordType::new("assembly", s::TYPE_ASSEMBLY, "ASM", true, true),
+        RecordType::new("drawing", s::TYPE_DRAWING, "DWG", true, true),
+        RecordType::new("purchased", s::TYPE_PURCHASED, "PUR", false, false),
+        RecordType::new("document", s::TYPE_DOCUMENT, "DOC", false, true),
     ]
 }
 
 /// Checks a type table: keys `[a-z0-9_]{1,32}`, prefixes `[A-Z0-9]{1,8}`, no duplicate keys or
-/// prefixes (a duplicate prefix would make two types issue the same number).
+/// prefixes (a duplicate prefix would make two types issue the same number), and names of
+/// 1 to [`MAX_TYPE_NAME`] characters that are not blank. Whether each type's scheme exists is
+/// checked by [`crate::scheme::SchemeBook::check_types`].
 pub fn check_types(types: &[RecordType]) -> Result<()> {
     if types.len() > 64 {
         return Err(Error::TooManyTypes);
@@ -71,6 +77,9 @@ pub fn check_types(types: &[RecordType]) -> Result<()> {
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
         if !key_ok {
             return Err(Error::TypeKey(t.key.clone()));
+        }
+        if t.name.trim().is_empty() || t.name.chars().count() > MAX_TYPE_NAME {
+            return Err(Error::TypeName(t.key.clone()));
         }
         if !crate::codes::is_code_value(&t.prefix) {
             return Err(Error::TypePrefix(t.prefix.clone()));
@@ -272,6 +281,18 @@ mod tests {
             ("duplicate key", Box::new(|t| t[1].key = "part".into())),
             ("duplicate prefix", Box::new(|t| t[1].prefix = "PRT".into())),
             ("non-ascii prefix", Box::new(|t| t[0].prefix = "PRÜ".into())),
+            ("empty name", Box::new(|t| t[0].name.clear())),
+            ("blank name", Box::new(|t| t[0].name = "  ".into())),
+            ("long name", Box::new(|t| t[0].name = "n".repeat(MAX_TYPE_NAME + 1))),
+            (
+                "too many types",
+                Box::new(|t| {
+                    let extra: Vec<RecordType> = (0..64)
+                        .map(|i| RecordType::new(&format!("t{i}"), "T", &format!("T{i}"), true, true))
+                        .collect();
+                    t.extend(extra);
+                }),
+            ),
         ];
         for (name, edit) in cases {
             let mut types = ok.clone();

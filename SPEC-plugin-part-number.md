@@ -134,7 +134,7 @@ Bounds the core enforces so a hand-edited or hostile `config.json` can't stall t
 - Fixed text 1–16 visible characters, no spaces.
 - Code values and type prefixes `[A-Z0-9]{1,8}`. Code lists nest at most 8 deep and hold at most 5000 codes; code descriptions and notes at most 200 characters.
 - Free entry at most 32 characters; a regular expression at most 256 characters, compiled with `regex-lite` (matching time stays linear in the input).
-- At most 64 record types. Reasons, notes and descriptions at most 1000 characters.
+- At most 64 record types, each named with 1–40 characters. Reasons, notes and descriptions at most 1000 characters.
 
 ### 3.10 Shipped presets (Q54)
 - "Simple" (the default).
@@ -266,7 +266,7 @@ The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains
 Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
 
 ### 9.3 Live warnings
-A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, so the **This design** tab shows the latest result when it is opened and has a **Refresh** button.
+A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, so the **This design** tab runs the check when it is opened and again on its **Refresh** button.
 
 ### 9.4 Settings scope (Q41)
 - Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.

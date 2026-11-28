@@ -25,7 +25,10 @@ pub enum Error {
     RegexTooLong,
     Regex(String),
     UnknownScheme(String, u32),
-    SchemeVersion { name: String, expected: u32 },
+    SchemeVersion {
+        name: String,
+        expected: u32,
+    },
     TooManySchemes,
 
     // Code lists (§3.3, §3.7)
@@ -38,6 +41,8 @@ pub enum Error {
 
     // Record types (§2.1)
     TypeKey(String),
+    /// The type (by key) has an empty or overlong name.
+    TypeName(String),
     TypePrefix(String),
     DuplicateType(String),
     UnknownType(String),
