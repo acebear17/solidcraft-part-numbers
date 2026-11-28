@@ -22,3 +22,96 @@ pub const STATUS_NOT_SET: &str = "Not set";
 pub const ERROR_DISPLAY_NAME: &str = "enter a display name";
 pub const ERROR_ALREADY_SET_UP: &str = "this registry is already set up here";
 pub const ERROR_OWNED_ELSEWHERE: &str = "another install owns this registry; use Take over registry";
+
+// Number decoding (§3.9): `MS321-000123` → "Electrical › Alternator · #123".
+pub const EXPLAIN_SEPARATOR: &str = " · ";
+pub const EXPLAIN_CODE_SEPARATOR: &str = " › ";
+
+/// "#123": the running number in a decoded number.
+pub fn explain_seq(n: &str) -> String {
+    format!("#{n}")
+}
+
+/// "Project X": the project field in a decoded number.
+pub fn explain_project(project: &str) -> String {
+    format!("Project {project}")
+}
+
+impl core::fmt::Display for crate::error::Error {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        use crate::error::Error as E;
+        match self {
+            E::SchemeName(n) => write!(
+                f,
+                "scheme name {n:?} is not allowed (up to 40 characters, no / and no spaces at the ends)"
+            ),
+            E::SchemeEmpty => f.write_str("a scheme needs at least one segment"),
+            E::SchemeTooLong => f.write_str("this scheme has too many segments or makes numbers that are too long"),
+            E::SchemeNotUnique => f.write_str("this scheme cannot keep numbers unique: add a running number"),
+            E::SchemeTwoSequences => f.write_str("a scheme can have only one running number"),
+            E::SequenceDigits(d) => write!(f, "a running number needs 1 to 12 digits, not {d}"),
+            E::FixedText(t) => write!(f, "fixed text {t:?} must be 1 to 16 visible characters, with no spaces"),
+            E::CheckNotLast => f.write_str("the check digit must be the last segment"),
+            E::CheckWithoutDigits => f.write_str("a check digit needs digits to check"),
+            E::SubCodeWithoutParent => f.write_str("a sub-code must follow a code list"),
+            E::UnknownCodeList(n) => write!(f, "there is no code list named {n:?}"),
+            E::FreeLength => f.write_str("the free-entry length is not valid"),
+            E::RegexTooLong => f.write_str("the pattern is too long"),
+            E::Regex(e) => write!(f, "the pattern is not valid: {e}"),
+            E::UnknownScheme(n, v) => write!(f, "there is no scheme {n:?} version {v}"),
+            E::SchemeVersion { name, expected } => {
+                write!(
+                    f,
+                    "scheme {name:?} was changed elsewhere; reload it (expected version {expected})"
+                )
+            }
+            E::TooManySchemes => f.write_str("a registry can hold at most 256 scheme versions and code lists"),
+            E::CodeValue(v) => write!(f, "code {v:?} may only use A–Z and 0–9 (up to 8 characters)"),
+            E::CodeDescription(v) => write!(f, "code {v:?} needs a description of up to 200 characters"),
+            E::DuplicateCode(v) => write!(f, "code {v:?} is listed twice"),
+            E::CodesTooDeep => f.write_str("code lists can nest only 8 levels deep"),
+            E::TooManyCodes => f.write_str("this code list has too many codes"),
+            E::CodeRemoved(v) => write!(f, "code {v:?} cannot be removed; retire it instead"),
+            E::TypeKey(k) => write!(f, "type key {k:?} may only use a–z, 0–9 and _"),
+            E::TypePrefix(p) => write!(f, "type prefix {p:?} may only use A–Z and 0–9 (up to 8 characters)"),
+            E::DuplicateType(k) => write!(f, "type {k:?} has the same key or prefix as another type"),
+            E::UnknownType(k) => write!(f, "there is no record type {k:?}"),
+            E::TypeDisabled(k) => write!(f, "record type {k:?} is turned off"),
+            E::TooManyTypes => f.write_str("a registry can have at most 64 record types"),
+            E::MissingCode => f.write_str("pick a code"),
+            E::UnknownCode(v) => write!(f, "{v:?} is not in the code list"),
+            E::RetiredCode(v) => write!(f, "code {v:?} is retired"),
+            E::NoChildCodes(v) => write!(f, "code {v:?} has no sub-codes to pick from"),
+            E::MissingFree => f.write_str("fill in the free-entry part"),
+            E::FreeRejected(t) => write!(f, "{t:?} does not match the free-entry rule"),
+            E::MissingProject => f.write_str("this scheme needs a project"),
+            E::Project(p) => write!(f, "project {p:?} may only use A–Z and 0–9 (up to 8 characters)"),
+            E::ClockUnavailable => f.write_str("this scheme needs the date, but the clock is not available"),
+            E::CounterExhausted(d) => write!(
+                f,
+                "every {d}-digit running number is used; add digits in a new scheme version"
+            ),
+            E::NoMatch(n) => write!(f, "{n:?} does not fit the scheme"),
+            E::Ambiguous(n) => write!(f, "{n:?} can be read more than one way in this scheme"),
+            E::CheckDigit(n) => write!(f, "the check digit of {n:?} is wrong"),
+            E::NumberTooComplex => f.write_str("this number takes too long to check against the scheme"),
+            E::Segments => f.write_str("the stored number does not match its scheme"),
+            E::RevisionsOff => f.write_str("revisions are turned off for this type"),
+            E::Revision(l) => write!(f, "{l:?} is not a revision this plugin can continue from"),
+            E::NothingToRelease => f.write_str("there is no draft to release"),
+            E::SkipList => f.write_str("the skipped letters must be A–Z and leave at least two letters"),
+            E::RecordMissing(id) => write!(f, "record {id} is missing from the registry"),
+            E::NotActive(pn) => write!(f, "{pn} is not active"),
+            E::SelfLink(pn) => write!(f, "{pn} cannot replace itself"),
+            E::ManyToMany => f.write_str("replace one part with many, or many with one, not many with many"),
+            E::NoTargets => f.write_str("pick the old and the new parts"),
+            E::Loop(pn) => write!(f, "this would make {pn} replace itself through a chain"),
+            E::ChainTooLong => f.write_str("the replacement chain is too long to follow"),
+            E::AlreadyVoid(pn) => write!(f, "{pn} is already void"),
+            E::HasLinks(pn) => write!(f, "{pn} has replacement links; mark it obsolete instead"),
+            E::LinksOutOfSync(pn) => write!(f, "the replacement links of {pn} do not match the other record"),
+            E::TextTooLong => f.write_str("the text is longer than 1000 characters"),
+            E::ReasonRequired => f.write_str("enter a reason"),
+        }
+    }
+}

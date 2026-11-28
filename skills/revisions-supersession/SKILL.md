@@ -14,5 +14,9 @@ description: Read before changing revision labels, release, or supersede/void li
   both stored and always kept in sync. 1→1, 1→many and many→1 are allowed.
 - Chains resolve to the latest active replacement. A link that would make a loop is refused when
   it is created.
-- Code: `crates/part-numbers-core`. Chain resolution must terminate on corrupt input (loops
-  already on disk): bound the walk and return an error.
+- Code: `crates/part-numbers-core/src/revision.rs` (labels, edit, release, the
+  revision-or-new-number suggestion) and `supersession.rs` (`supersede`, `resolve`,
+  `make_obsolete`, `void`, `check_links`). Records are read through the `Lookup` trait.
+- Chain resolution must terminate on corrupt input (loops already on disk): `resolve` tracks the
+  path and stops after `MAX_CHAIN` (1000) steps with an error.
+- Void is refused while a record has links; use Obsolete.

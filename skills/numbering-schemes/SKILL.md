@@ -5,8 +5,12 @@ description: Read before changing how numbers are built, validated, decoded or c
 
 # Numbering schemes (spec §3)
 
-- Code: `crates/part-numbers-core` (scheme, segment and counter modules). Pure functions only; no
-  `Host` calls, so everything is unit-tested in the same crate.
+- Code: `crates/part-numbers-core/src/`: `scheme.rs` (segments, `Scheme::issue`, `preview`,
+  `parse_manual`, `explain`, `SchemeBook` and the presets), `codes.rs` (code lists, retire rule),
+  `counters.rs` (counters only go up), `time.rs` (year and dates from the clock). Pure functions
+  only; no `Host` calls, so everything is unit-tested in the same crate.
+- Limits are constants at the top of `scheme.rs` and `codes.rs` and are listed in spec §3.9a;
+  change both together.
 - A scheme is an ordered list of segments: fixed text, code list, running number, record field,
   free entry, check digit (§3.2). The default is "Simple", `{TYPE}-{SEQ:5}` with one counter
   shared by all types (§3.1).

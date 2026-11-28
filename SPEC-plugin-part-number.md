@@ -74,6 +74,7 @@ Defaults, all enabled. Users can rename, disable or add custom types.
 ### 2.3 Number lifecycle (Q7)
 - Numbers are **never reused**.
 - A number issued by mistake is set to **Void** with a reason and stays in the registry.
+- Void is refused while the record has supersede links; such a record is made Obsolete instead.
 
 ---
 
@@ -126,6 +127,15 @@ A user may type a number (e.g. customer-assigned). It is validated against the c
 ### 3.9 Decoding (Q53)
 The panel explains any number, e.g. `MS321-000123` → "Electrical › Alternator · #123".
 
+### 3.9a Limits (core, stage 2)
+Bounds the core enforces so a hand-edited or hostile `config.json` can't stall the plugin:
+- Part number at most 64 characters, at most 16 segments.
+- Scheme names 1–40 characters, no `/`, no spaces at the ends. At most 256 scheme versions and 256 code lists.
+- Fixed text 1–16 visible characters, no spaces.
+- Code values and type prefixes `[A-Z0-9]{1,8}`. Code lists nest at most 8 deep and hold at most 5000 codes; code descriptions and notes at most 200 characters.
+- Free entry at most 32 characters; a regular expression at most 256 characters, compiled with `regex-lite` (matching time stays linear in the input).
+- At most 64 record types. Reasons, notes and descriptions at most 1000 characters.
+
 ### 3.10 Shipped presets (Q54)
 - "Simple" (the default).
 - One **made-up** "Meaningful" example scheme with nested code lists. No real company's encoding is copied.
@@ -164,7 +174,7 @@ The user always confirms.
 | Cardinality | 1→1, 1→many (part replaced by a kit), many→1 (parts merged) |
 | Metadata | Reason, date, display name, optional "use old stock first" flag |
 | Chains | A → B → C resolves to the latest active replacement |
-| Loops | Blocked when the link is created |
+| Loops | Blocked when the link is created. A walk over links already on disk stops with an error on a loop or after 1000 steps |
 | Warnings | Superseded parts used in the open design are flagged with **Use B instead** |
 
 ---
@@ -250,11 +260,13 @@ Tabs:
 - **This design**: number, revision, status of the open design and its components; warnings.
 - **Settings**: schemes, segment editor, code lists, types and prefixes, skip letters, digit count, counter scope, file-name template, display name.
 
+The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains are shown as indented tables.
+
 ### 9.2 Ribbon commands
 Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
 
 ### 9.3 Live warnings
-A read-only `design.changed` listener updates the **This design** tab: missing number, superseded or obsolete part used, number not in registry.
+A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, so the **This design** tab shows the latest result when it is opened and has a **Refresh** button.
 
 ### 9.4 Settings scope (Q41)
 - Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.

@@ -12,7 +12,7 @@ SolidCraft ──WIT (craft:plugin@0.2.0)──▶ crates/plugin            thin
 
 | Crate | What lives there | Runs where |
 |---|---|---|
-| `part-numbers-core` | Pure logic: ids, strings, and (from later stages) schemes, revisions, supersession and the registry format. No host calls. | Everywhere; unit tests |
+| `part-numbers-core` | Pure logic, no host calls: `ids`, `strings` (all UI text, `Display` for `Error`), `error`, `record` (record model, types), `codes` (code lists), `counters`, `time` (dates from the clock), `scheme` (segments, issue, manual entry, decoding, presets), `revision`, `supersession`. The registry format comes in stage 3. | Everywhere; unit tests |
 | `part-numbers-app` | `host::Host` trait, `entries::execute`, `owner` (who may write), `ui` (panel declarations). `fake` (feature `fake-host`) is an in-memory `Host` for tests. | Native tests and inside the plugin |
 | `plugin` (`part-numbers-plugin`) | `wit-bindgen` bindings for `crates/plugin/wit/` and the `Host` implementation over them. Built as a cdylib, then wrapped by `wasm-tools component new`. | wasm32 only |
 | `xtask` | `ci`, `build`, `package`, `manifest`, `release`. | Native |
