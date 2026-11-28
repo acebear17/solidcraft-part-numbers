@@ -1,0 +1,70 @@
+//! Single-workstation ownership of the registry (§6.4).
+
+use crate::host::{Host, HostError};
+use part_numbers_core::ids;
+use serde_json::{Value, json};
+
+pub const OWNER_FILE: &str = "owner.json";
+pub const OWNER_SCHEMA: u64 = 1;
+/// Per-user storage key of this install's ID.
+pub const INSTALL_ID_KEY: &str = "install_id";
+/// Per-user storage key of the display name (§8).
+pub const DISPLAY_NAME_KEY: &str = "display_name";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Access {
+    /// No `owner.json` in the folder yet.
+    NotSetUp,
+    /// This install owns the registry.
+    Owner,
+    /// Another install owns it: read-only here.
+    ReadOnly { owner: String },
+}
+
+/// Reads `owner.json`, or `None` when there is none.
+pub fn read_owner(host: &mut impl Host) -> Result<Option<String>, HostError> {
+    let Some(bytes) = host.read_file(OWNER_FILE)? else {
+        return Ok(None);
+    };
+    let value: Value = serde_json::from_slice(&bytes).map_err(|e| HostError::invalid(OWNER_FILE, e))?;
+    let id = value["install_id"].as_str().unwrap_or_default();
+    if !ids::is_install_id(id) {
+        return Err(HostError::invalid(OWNER_FILE, "install_id is missing or malformed"));
+    }
+    Ok(Some(id.to_owned()))
+}
+
+/// This install's ID, if it has one.
+pub fn install_id(host: &mut impl Host) -> Result<Option<String>, HostError> {
+    Ok(host
+        .user_get(INSTALL_ID_KEY)?
+        .and_then(|v| v.as_str().map(str::to_owned)))
+}
+
+pub fn access(host: &mut impl Host) -> Result<Access, HostError> {
+    let Some(owner) = read_owner(host)? else {
+        return Ok(Access::NotSetUp);
+    };
+    match install_id(host)? {
+        Some(mine) if mine == owner => Ok(Access::Owner),
+        _ => Ok(Access::ReadOnly { owner }),
+    }
+}
+
+/// This install's ID, made and stored on first use.
+pub fn ensure_install_id(host: &mut impl Host, display_name: &str) -> Result<String, HostError> {
+    if let Some(id) = install_id(host)? {
+        return Ok(id);
+    }
+    let token = host.design_token()?.to_string();
+    let now = host.now_ms();
+    let id = ids::install_id(now, &token, display_name);
+    host.user_set(INSTALL_ID_KEY, &json!(id))?;
+    Ok(id)
+}
+
+/// Writes `owner.json` naming `install_id`.
+pub fn write_owner(host: &mut impl Host, install_id: &str, now_ms: u64) -> Result<(), HostError> {
+    let body = json!({"schema_version": OWNER_SCHEMA, "install_id": install_id, "since_ms": now_ms});
+    host.write_file(OWNER_FILE, body.to_string().as_bytes())
+}

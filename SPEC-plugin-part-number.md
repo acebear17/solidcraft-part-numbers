@@ -1,0 +1,363 @@
+# SPEC — Part Numbers (SolidCraft plugin)
+
+Status: agreed design, 27 Nov 2026. Decision numbers (Q1–Q59) refer to the design interview.
+
+---
+
+## 1. Summary
+
+| Item | Value |
+|---|---|
+| Name | **Part Numbers** |
+| Tagline | Part numbering and supersession for individuals and small shops |
+| Workshop category | Productivity |
+| Plugin id | `part-numbers` |
+| Repository | `acebear17/solidcraft-part-numbers` (one repo per plugin) |
+| Licence | MIT |
+| Language | Rust → WebAssembly component (`craft:plugin@0.2.0`) |
+| Platforms | SolidCraft desktop only (plugins do not run in the web build) |
+| UI language | English only |
+| Price | Free |
+
+### Scope
+- Issue, decode and validate part numbers using user-defined schemes.
+- Track revisions (drafts → released letters).
+- Track supersession / replacement between numbers.
+- Keep a shop-wide registry in a user-approved folder.
+- Write numbers into SolidCraft's own design properties and drawing title blocks.
+
+### Non-goals (left to a future PDM, in core or elsewhere)
+- File vault, check-in/check-out, locking of design files.
+- Multi-user server, accounts, logins, permissions.
+- Approval workflows, lifecycle states beyond the labels below.
+- Version history of design files, where-used across a vault.
+- Any network access.
+
+The plugin never uses "PDM" in its name or listing. It does not promote itself on SolidCraft's PDM issues.
+
+---
+
+## 2. Record model
+
+### 2.1 Record types (Q3, Q21, Q22)
+Defaults, all enabled. Users can rename, disable or add custom types.
+
+| Type | Default prefix | Has CAD file | Revisions by default (Q58) |
+|---|---|---|---|
+| Part | `PRT` | yes | on |
+| Assembly | `ASM` | yes | on |
+| Drawing | `DWG` | yes | on |
+| Purchased | `PUR` | no | **off** (supplier change = supersede) |
+| Document | `DOC` | no | on |
+
+- A drawing of a part or assembly carries **the same number** as what it documents. Only standalone drawings (layouts etc.) get their own `DWG-` number.
+- Purchased and Document records can exist without a CAD file.
+
+### 2.2 Record fields
+
+| Field | Notes |
+|---|---|
+| `id` | Hidden internal running ID. Used for file sharding and links (Q55). Never shown as the part number. |
+| `pn` | Visible part number (the formatted label). Unique in the registry. |
+| `type` | One of the record types. |
+| `scheme` | Scheme name + scheme version used to issue it. |
+| `segments` | The chosen code values / sequence used to build `pn` (enables decoding). |
+| `description` | **Optional** (Q27). |
+| `project` | Optional. |
+| `revision` | Current revision label (see §4). |
+| `status` | Active / Superseded / Obsolete / Void. |
+| `manufacturer`, `mpn`, `supplier` | Optional; Purchased only (Q35). |
+| `file_ref` | Optional plain path inside the registry folder; Document only, reference only, not managed (Q57). |
+| `supersession` | See §5. |
+| `history` | Append-only list of changes: action, date, display name, note. |
+
+### 2.3 Number lifecycle (Q7)
+- Numbers are **never reused**.
+- A number issued by mistake is set to **Void** with a reason and stays in the registry.
+
+---
+
+## 3. Numbering schemes
+
+### 3.1 Default (Q4, Q23, Q24)
+- One scheme, "Simple": `{TYPE}-{SEQ:5}` → `PRT-00042`.
+- One running counter shared by all types, so `PRT-00042` and `ASM-00042` can never both exist.
+- Digit count is configurable.
+
+### 3.2 Segment model (Q45)
+A scheme is an ordered list of segments:
+
+| Segment | Example | Notes |
+|---|---|---|
+| Fixed text | `-` | Separators, constant prefixes |
+| Code list | `MS` = Electrical | User picks from a table with descriptions |
+| Running number | `{SEQ:6}` → `000123` | Fixed length |
+| Record field | type prefix, project, year | Year needs the clock (§8) |
+| Free entry | "exactly 3 letters" | Validated by a rule (§3.4) |
+| Check digit | mod 10 (Luhn) / mod 11 | Optional, off by default (Q50) |
+
+Every scheme must contain a running number or enough constraints to guarantee uniqueness; the registry rejects duplicates in all cases.
+
+### 3.3 Code lists (Q46)
+- Nestable to any depth: a child list depends on the code picked in its parent (`321` = Alternator exists only under `MS`).
+- Each code has: value, description, optional notes, status (active / retired).
+
+### 3.4 Free-entry rules (Q49)
+- Simple builder: length (exact / min–max), letters / digits / both, upper-case only.
+- **Advanced**: a regular expression.
+
+### 3.5 Counter scope (Q47)
+Per scheme, one of:
+- **Shared** (default): one counter across everything that scheme issues.
+- **Per code combination**: counts separately inside the codes that precede it (`MS321-000001` and `MS322-000001` can coexist).
+
+### 3.6 Multiple schemes (Q48)
+- Several named schemes per registry.
+- Each record type has a default scheme; the user may pick another when assigning.
+
+### 3.7 Scheme changes (Q51)
+- Schemes are versioned; new numbers follow the latest version.
+- Issued numbers never change.
+- A code already used can be **retired** (hidden from pickers) but never deleted or reassigned.
+
+### 3.8 Manual entry (Q52)
+A user may type a number (e.g. customer-assigned). It is validated against the chosen scheme and checked for uniqueness before it is accepted.
+
+### 3.9 Decoding (Q53)
+The panel explains any number, e.g. `MS321-000123` → "Electrical › Alternator · #123".
+
+### 3.10 Shipped presets (Q54)
+- "Simple" (the default).
+- One **made-up** "Meaningful" example scheme with nested code lists. No real company's encoding is copied.
+
+---
+
+## 4. Revisions (Q5, Q25, Q39, Q58)
+
+| Rule | Default |
+|---|---|
+| Draft labels | `01`, `02`, … before the first release |
+| Release | **Release** turns the latest draft into `A` |
+| After release | Editing starts `B.01`, `B.02`; releasing gives `B` |
+| Letter sequence | A, B, C … Y, then AA, AB … |
+| Skipped letters | I, O, Q, S, X, Z (editable list) |
+| Per type | Revisions can be switched off per type; Purchased is off by default |
+
+- The revision is stored **separately** from the part number, never inside it.
+- Release is a label change only: no approvals, no sign-off states.
+
+### 4.1 Revision vs new number (Q8)
+When a change is made, the plugin asks: *"Can the new version replace the old one everywhere it's used?"*
+- Yes → suggest a new revision.
+- No → suggest a new number + supersede link (§5).
+The user always confirms.
+
+---
+
+## 5. Supersession (Q38)
+
+| Element | Specification |
+|---|---|
+| Status | Active → Superseded → Obsolete (plus Void, §2.3). A part can go straight to Obsolete with no replacement. |
+| Links | `supersedes` and `superseded_by`, both stored, always kept in sync |
+| Interchangeability | Two-way / **one-way (default)** / none |
+| Cardinality | 1→1, 1→many (part replaced by a kit), many→1 (parts merged) |
+| Metadata | Reason, date, display name, optional "use old stock first" flag |
+| Chains | A → B → C resolves to the latest active replacement |
+| Loops | Blocked when the link is created |
+| Warnings | Superseded parts used in the open design are flagged with **Use B instead** |
+
+---
+
+## 6. Registry storage
+
+### 6.1 Location (Q6, Q15, Q26)
+- **One registry per shop**, with a `project` field on records.
+- Lives in **one folder approved at install** (manifest grant `registry`, read + write).
+- Local folder, mapped drive letter or mount point. Raw UNC paths (`\\server\share`) are not supported; docs tell users to map the share.
+- One folder slot at launch. A freelancer with several clients switches by changing the folder in the install/update review.
+
+### 6.2 Source of truth (Q33)
+- The registry folder is the **only** source of truth. Design files carry a copy of the number.
+- **Check this design against the registry** flags any mismatch (unknown number, wrong revision, superseded/void part).
+
+### 6.3 Layout (Q37, Q55)
+All filenames are computable, because plugins cannot list folders.
+
+```
+<registry>/
+  config.json            shop settings, schemes, code lists, type table
+  owner.json             install ID that owns the registry (§6.4)
+  counters.json          running-number state per scheme / code combination
+  records/
+    000000-000499.json   records sharded by internal id, 500 per file
+    000500-000999.json
+  index/
+    <bucket>.json        visible pn → internal id, bucketed by hash of pn
+```
+
+- Every file stays well under the 1 MiB plugin read/write limit.
+- Format documented as a published **JSON Schema** in the repo (Q43), with a schema version field in every file.
+
+### 6.4 Single-workstation mode (Q30, Q36) — launch mode
+SolidCraft plugins currently have no append, no create-if-absent, and writes are published by an overwriting rename, so concurrent writers could lose data. At launch:
+- On first setup the plugin creates a random **install ID** (kept in per-user plugin storage) and writes it to `owner.json`.
+- Any other install sees a different ID and opens the registry **read-only**.
+- **Take over registry** (with a warning) handles a replaced or reinstalled PC.
+
+### 6.5 Shared-folder (multi-user) mode — later
+- Switches on only once SolidCraft offers plugin file operations for create-if-absent (`files.create-new`) and append (`files.append`), to be proposed and implemented upstream as a separate piece of work (Q30 b). Builds on PR #21808 (folder listing) and issue #20821 (catchable errors, file info).
+- The plugin detects the new capability through `host` and enables the mode; no data migration.
+- On mounts where exclusive create is unreliable, issuing numbers is refused and the registry is read-only, with an override setting that shows a warning (Q9). How the plugin detects such mounts is an open item (§14).
+
+### 6.6 Registry unreachable (Q10, Q20)
+- No offline number blocks.
+- The panel shows the last cached copy, read-only, with an **Offline** badge. Assign / Revise / Supersede / Void are disabled until the folder is back.
+- Cache size is limited by per-user plugin storage (64 KiB); see §14.
+
+---
+
+## 7. Integration with SolidCraft
+
+### 7.1 Where values are written (Q13)
+- Core design properties: `part_number`, `revision`, `description` (design and component metadata).
+- Plugin-only data under the reverse-DNS key `io.github.acebear17.partnumbers`: internal record id, scheme, registry id.
+- A future PDM therefore inherits the number, revision and description directly.
+
+### 7.2 Assigning to a design (Q12, Q18)
+- **Assign number** writes the properties, then offers **Save As** with a file-name template, default `{pn}_{rev}_{description}` (configurable; off by default).
+- The open design is never renamed (SolidCraft refuses moving the open design).
+
+### 7.3 Assemblies (Q56)
+**Assign numbers to all unnumbered parts** lists every unnumbered component in the open assembly, lets the user pick a scheme and codes per row or per selection, and writes the numbers into the components.
+
+### 7.4 Drawings (Q40)
+**Release** fills the drawing title block cells (part number, revision, description) via `drawing.sheet.set` `title_block_overrides`, and adds a revision row (date, display name, change note) via `drawing.revision.add`.
+
+---
+
+## 8. Identity and time (Q11, Q31, Q32)
+- Plugins cannot read the OS username or machine name. On first run the plugin asks for a **display name**, stored in per-user plugin storage and editable in the panel.
+- The plugin **requires** the `clock` permission; without it every date would read 1970.
+
+---
+
+## 9. User interface (Q16)
+
+### 9.1 Docked panel "Part Numbers"
+Tabs:
+- **Registry**: search, filter by type / status / project, record details, decode view, history, supersede chain.
+- **This design**: number, revision, status of the open design and its components; warnings.
+- **Settings**: schemes, segment editor, code lists, types and prefixes, skip letters, digit count, counter scope, file-name template, display name.
+
+### 9.2 Ribbon commands
+Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
+
+### 9.3 Live warnings
+A read-only `design.changed` listener updates the **This design** tab: missing number, superseded or obsolete part used, number not in registry.
+
+### 9.4 Settings scope (Q41)
+- Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.
+- Personal settings (display name, install ID) live in per-user plugin storage.
+
+---
+
+## 10. Import and export (Q34)
+- **Import CSV**: existing numbers from a spreadsheet or another tool. Each row is validated; the counter is set above the highest running number found.
+- **Export CSV**: the registry; the open assembly's BOM with a **Superseded by** column.
+
+---
+
+## 11. Manifest outline
+
+| Field | Value |
+|---|---|
+| `id` | `part-numbers` |
+| `capabilities` | `commands@0.2`, `ui@0.1`, `user-storage@0.1`, `dialog@0.1`, `forms@0.1`, `design@0.1` (needed for `design-state.get-token`, used in the install ID, and for listeners) |
+| `optional_capabilities` | `host@0.1` (only used to detect future file operations, §6.5) |
+| `permissions.files` | `registry`: read + write |
+| `permissions.clock` | required |
+| `permissions.command_groups` | `file` (Save As) |
+| `runtime.commands` | `document.metadata`, `document.metadata.set`, `document.metadata.remove`, `component.metadata`, `component.metadata.set`, `drawing.properties`, `drawing.properties.set`, `drawing.sheet.set`, `drawing.revision.add`, `assembly.bom`, `file.save_as` |
+| `listeners` | `design.changed` (read-only entry) |
+| Long operations | Import, export and bulk assign declared as `job: true` |
+| `updates` | `{"github": "acebear17/solidcraft-part-numbers"}` |
+| `min_host_version` | `0.51.2`, the release the WIT in `crates/plugin/wit/` was copied from and the plugin is tested against (Q59). |
+| Package folder | `part-numbers/` (the host requires the folder name to equal the plugin id). |
+| Entry names | Lowercase with dashes (`set-up`, not `set_up`); the host refuses underscores and allows at most 32 entries, all of one kind. |
+
+Release assets: tag `vX.Y.Z`, asset `part-numbers.zip` or `part-numbers-X.Y.Z.zip`, stable release.
+
+---
+
+## 12. Repository: fully agent-ready
+
+The repo must let anyone contribute with their own coding agent (Claude Code, Codex, Copilot or similar) as easily as by hand. An agent that opens the repo cold must be able to find the rules, build, test and prepare a correct PR without asking anyone.
+
+### 12.1 Instructions for agents
+| File | Purpose |
+|---|---|
+| `AGENTS.md` | Single entry point for all agents: what the plugin is, the hard rules (§12.3), how to build/test/check, and a table routing each kind of task to its skill file. Kept short; it routes rather than explains. |
+| `CLAUDE.md` | One line pointing to `AGENTS.md`, so every agent reads the same rules. |
+| `skills/<topic>/SKILL.md` | One file per area, read before working on it: numbering schemes, registry format, revisions & supersession, SolidCraft integration (commands, manifest, permissions), panel UI, testing, releasing. |
+| `CONTRIBUTING.md` | Same rules for humans, linking to `AGENTS.md`. |
+| `docs/architecture.md` | Module map and data flow; where each spec section lives in the code. |
+| `SPEC-plugin-part-number.md` | This spec, kept current; decisions changed by PRs update it in the same PR. |
+
+### 12.2 One command checks everything
+- `cargo xtask ci` runs, in order: format check, clippy with warnings denied, unit tests, registry JSON Schema validation against fixtures, component build, manifest validation, package build (`part-numbers.zip`), and a check that `AGENTS.md`'s skill table matches the `skills/` folder.
+- CI on GitHub runs exactly the same command, so a green local run means a green PR.
+- Every check prints what failed and how to fix it, so an agent can act on the output without guessing.
+
+### 12.3 Hard rules (enforced by `cargo xtask ci` where possible)
+- No `unwrap`/`expect`/`panic` in non-test code; all registry input is treated as hostile and returns errors.
+- Every registry format change bumps the schema version, updates the JSON Schema, and adds a migration test.
+- MIT-compatible dependencies only; no GPL/LGPL/AGPL code (checked by a licence scan).
+- Nothing copied from commercial CAD/PDM products or from real companies' numbering schemes.
+- No network code (the host refuses it anyway).
+- English only for UI strings, kept in one strings file.
+- One topic per PR; a regression test goes in the area's existing test file.
+
+### 12.4 Testable without a human
+- Core logic (schemes, segment parsing, check digits, revisions, supersede chains, sharding, index) is a plain Rust library with no SolidCraft dependency, fully unit-testable.
+- A fake host implements the plugin's host calls in memory, so commands can be tested end to end without SolidCraft.
+- Fixture registries in `tests/fixtures/` (small, large, corrupted, old schema versions).
+- Where SolidCraft's agent control channel allows it, an integration test drives a real SolidCraft with the plugin installed and captures screenshots for PR evidence (to be confirmed, §14).
+
+### 12.5 Contribution flow
+- Issues labelled `good first issue`, `help wanted`, `needs-triage`; issue templates for bug, feature and scheme-preset requests.
+- Claim work by opening a draft PR; lowest PR number wins.
+- PR template: summary, linked issue, spec sections touched, `cargo xtask ci` output, screenshots for visible changes.
+- A dev container / reproducible toolchain file (`rust-toolchain.toml` pinning the toolchain and the `wasm32-unknown-unknown` target) so agents start from the same environment.
+- Release steps scripted (`cargo xtask release X.Y.Z`): bumps the manifest version, builds the zip and drafts the GitHub release with the asset named per §11.
+
+---
+
+## 13. Platform facts this spec relies on
+Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
+
+| Fact | Source |
+|---|---|
+| Plugins are wasm components; `net` permission refused | `crates/craft-plugin-wasm/README.md`, `docs/plugin-runtime.md` |
+| Core properties `part_number`, `revision`, `description`; reverse-DNS keys for tools | `crates/doc/src/metadata.rs` |
+| Plugin file I/O: whole-file read/write only, ≤ 1 MiB, no list/append/create-new | `crates/craft-plugin/wit/plugin.wit:101-105`, `crates/craft-plugin/src/lib.rs:17` |
+| Writes published with an overwriting rename | `crates/craft-plugin-wasm/src/native.rs:335-348` |
+| Missing-file read is catchable by the plugin | `native.rs:565-581` |
+| Per-user storage: 128 keys, 64 KiB | `docs/plugins.md` §Per-user settings |
+| Up to 32 named folder grants; changed via install review | `crates/craft-plugin/src/lib.rs:643-651`, `docs/plugins.md:182-224` |
+| No OS username / hostname exposed to plugins | `crates/craft-plugin/wit-host/plugin.wit` |
+| Clock returns 0 without permission; it counts seconds, so the plugin multiplies by 1000 | `native.rs:512-518` |
+| Only `design.changed` / `design.links_changed` listeners, read-only | `docs/plugins.md` §Design revisions |
+| Jobs: 10-minute deadline, progress + Cancel | `docs/plugins.md:1093-1120` |
+| Updates: latest release, version tag, `<id>.zip` asset, 0.49+ | `docs/plugins.md:253-275` |
+| Plugins do not run in the web build | `docs/plugin-runtime.md` §Platforms |
+| Marketplace listing requires open source | RFC 0002 §5 |
+
+---
+
+## 14. Open items
+1. ~~**`min_host_version`**~~: settled at 0.51.2 (§11).
+2. **Offline cache size**: per-user storage is 64 KiB, too small for a large registry. Decide whether to cache only the index and recently used records, or show "registry unreachable" when the cache can't hold it.
+3. **Unreliable-mount detection (multi-user mode)**: plugins cannot see the filesystem type. Needs either a host-provided capability check in the upstream file-API work, or a manual "this is a shared folder" setting.
+4. **Upstream file API** (`files.create-new`, `files.append`): separate piece of work; blocks multi-user mode only.
+5. ~~**Automated UI testing**~~: the control channel's `plugin.install` (with `dry_run`) and `ui.screenshot` work for this (`skills/testing/SKILL.md`). `solidcraft-cli plugin test` runs manifest cases against the real runtime.

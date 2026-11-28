@@ -1,0 +1,15 @@
+[package]
+name = "part-numbers-core"
+description = "Numbering schemes, revisions, supersession and the registry format, with no host calls."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

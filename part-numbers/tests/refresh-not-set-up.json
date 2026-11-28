@@ -1,0 +1,5 @@
+{
+  "entry": "refresh",
+  "description": "An empty registry folder is reported as not set up.",
+  "expect": {"reply": {"result": {"registry": "not_set_up"}}}
+}

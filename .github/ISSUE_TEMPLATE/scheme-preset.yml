@@ -1,0 +1,32 @@
+name: Scheme preset
+description: Propose a numbering scheme preset to ship with the plugin.
+labels: [scheme-preset, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: Presets must be made up. Do not submit a real company's numbering scheme; use "ACME" in examples.
+  - type: input
+    id: name
+    attributes:
+      label: Preset name
+    validations:
+      required: true
+  - type: textarea
+    id: segments
+    attributes:
+      label: Segments
+      description: The ordered segments (fixed text, code lists, running number, fields, free entry, check digit) with example numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: codes
+    attributes:
+      label: Code lists
+      description: Codes and descriptions, including nesting.
+  - type: checkboxes
+    id: origin
+    attributes:
+      label: Origin
+      options:
+        - label: This scheme is my own invention and is not copied from a company or a commercial product.
+          required: true

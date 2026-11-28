@@ -1,0 +1,134 @@
+{
+  "id": "part-numbers",
+  "name": "Part Numbers",
+  "version": "0.1.0",
+  "min_host_version": "0.51.2",
+  "description": "Gives parts, assemblies and drawings unique part numbers from a registry kept in a folder you choose.",
+  "capabilities": [
+    "commands@0.2",
+    "ui@0.1",
+    "user-storage@0.1",
+    "forms@0.1",
+    "dialog@0.1",
+    "design@0.1"
+  ],
+  "optional_capabilities": [
+    "host@0.1"
+  ],
+  "runtime": {
+    "module": "part-numbers.wasm",
+    "commands": [],
+    "entries": [
+      {
+        "name": "refresh",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "set-up",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "display_name"
+          ],
+          "properties": {
+            "display_name": {
+              "type": "string",
+              "title": "Your name",
+              "description": "Shown on the numbers you create.",
+              "default": ""
+            }
+          }
+        }
+      }
+    ],
+    "ui": {
+      "ui_version": 1,
+      "panels": [
+        {
+          "id": "part-numbers",
+          "title": "Part Numbers",
+          "zones": [
+            "right",
+            "left"
+          ],
+          "layout": {
+            "root": 0,
+            "nodes": [
+              {
+                "widget": {
+                  "group": [
+                    1,
+                    2
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Refresh",
+                      "icon": null,
+                      "entry": "refresh"
+                    },
+                    {
+                      "label": "Set up registry",
+                      "icon": null,
+                      "entry": "set-up"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/status",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item",
+                        "unit": null
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "workspaces": []
+    },
+    "limits": {
+      "fuel": 1000000000,
+      "memory_mib": 64,
+      "deadline_ms": 5000
+    },
+    "permissions": {
+      "files": [
+        {
+          "name": "registry",
+          "read": true,
+          "write": true
+        }
+      ],
+      "clock": true
+    }
+  },
+  "updates": {
+    "github": "acebear17/solidcraft-part-numbers"
+  }
+}
