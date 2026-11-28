@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn panel_entries_are_real_entries() {
         for e in panel_entries() {
-            assert!(crate::ENTRIES.iter().any(|x| x.name == e), "{e} is not an entry");
+            assert!(crate::entries().any(|x| x.name == e), "{e} is not an entry");
         }
     }
 }

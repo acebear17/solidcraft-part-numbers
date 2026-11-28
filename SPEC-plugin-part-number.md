@@ -206,6 +206,9 @@ All filenames are computable, because plugins cannot list folders.
     <bucket>.json        visible pn → internal id, bucketed by hash of pn
 ```
 
+- Index buckets: 256 files, `index/00.json` to `index/ff.json`; the bucket is the 64-bit FNV-1a hash of the part number's UTF-8 bytes, modulo 256. Changing the hash is a format change.
+- Internal ids start at 0, are never reused and stop below 1,000,000 (six-digit shard names). `counters.json` holds `next_id`.
+
 - Every file stays well under the 1 MiB plugin read/write limit.
 - Format documented as a published **JSON Schema** in the repo (Q43), with a schema version field in every file.
 
@@ -223,7 +226,7 @@ SolidCraft plugins currently have no append, no create-if-absent, and writes are
 ### 6.6 Registry unreachable (Q10, Q20)
 - No offline number blocks.
 - The panel shows the last cached copy, read-only, with an **Offline** badge. Assign / Revise / Supersede / Void are disabled until the folder is back.
-- Cache size is limited by per-user plugin storage (64 KiB); see §14.
+- The cache holds the most recently used records only (id, number, type, revision, status and the first 80 characters of the description), newest first, within 40 KiB of per-user storage; the rest is left for settings. With nothing cached the panel shows **Registry unreachable**. Search runs over the cached rows only.
 
 ---
 
@@ -369,7 +372,7 @@ Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
 
 ## 14. Open items
 1. ~~**`min_host_version`**~~: settled at 0.51.2 (§11).
-2. **Offline cache size**: per-user storage is 64 KiB, too small for a large registry. Decide whether to cache only the index and recently used records, or show "registry unreachable" when the cache can't hold it.
+2. ~~**Offline cache size**~~: recently used rows only, within 40 KiB (§6.6).
 3. **Unreliable-mount detection (multi-user mode)**: plugins cannot see the filesystem type. Needs either a host-provided capability check in the upstream file-API work, or a manual "this is a shared folder" setting.
 4. **Upstream file API** (`files.create-new`, `files.append`): separate piece of work; blocks multi-user mode only.
 5. ~~**Automated UI testing**~~: the control channel's `plugin.install` (with `dry_run`) and `ui.screenshot` work for this (`skills/testing/SKILL.md`). `solidcraft-cli plugin test` runs manifest cases against the real runtime.

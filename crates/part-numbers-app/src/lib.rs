@@ -6,6 +6,7 @@ pub mod entries;
 pub mod fake;
 pub mod host;
 pub mod owner;
+pub mod store;
 pub mod ui;
 
-pub use entries::{ENTRIES, Effect, EntrySpec, execute};
+pub use entries::{Effect, EntrySpec, entries, execute};

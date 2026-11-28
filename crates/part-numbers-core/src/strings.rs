@@ -134,6 +134,15 @@ impl core::fmt::Display for crate::error::Error {
             E::LinksOutOfSync(pn) => write!(f, "the replacement links of {pn} do not match the other record"),
             E::TextTooLong => f.write_str("the text is longer than 1000 characters"),
             E::ReasonRequired => f.write_str("enter a reason"),
+            E::BadFile { file, reason } => write!(f, "registry file {file} cannot be read: {reason}"),
+            E::NewerFile { file, version } => write!(
+                f,
+                "registry file {file} was written by a newer version of this plugin (format {version}); update the plugin"
+            ),
+            E::FileTooLarge(file) => write!(f, "registry file {file} is larger than 1 MiB"),
+            E::RegistryFull => f.write_str("the registry is full (one million records)"),
+            E::DuplicateNumber(pn) => write!(f, "{pn} is already in the registry"),
+            E::Storage(e) => write!(f, "the registry folder could not be used: {e}"),
         }
     }
 }

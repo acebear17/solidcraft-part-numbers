@@ -10,7 +10,7 @@ description: Read before changing the docked panel, its toolbar, tables or live 
 - All labels come from `crates/part-numbers-core/src/strings.rs` (English only).
 - Entries fill tables with `Host::set_panel` using the bind paths from `ui.rs` (for example
   `/status/<row>/<column>`). Each row needs an `id` cell.
-- Toolbar buttons call manifest entries; the entry name must exist in `ENTRIES`.
+- Toolbar buttons call manifest entries; the entry name must be listed by `entries()` (`part-numbers-app/src/entries/`).
 - Live warnings (§9.3) come from a read-only `design.changed` listener; it must not edit, write
   files or start jobs.
 - Match SolidCraft's existing panels; don't over-explain in labels.

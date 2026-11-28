@@ -7,6 +7,7 @@ pub mod counters;
 pub mod error;
 pub mod ids;
 pub mod record;
+pub mod registry;
 pub mod revision;
 pub mod scheme;
 pub mod strings;

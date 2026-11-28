@@ -36,8 +36,12 @@ built `part-numbers.wasm` (not committed) and `tests/`. `cargo xtask package` zi
 and the module into `dist/part-numbers.zip`.
 
 `runtime.ui` in `plugin.json` is generated from `crates/part-numbers-app/src/ui.rs` by
-`cargo xtask manifest --write`; CI fails when they differ. `ENTRIES` in `entries.rs` must match
-`runtime.entries`.
+`cargo xtask manifest --write`; CI fails when they differ. `entries()` in `entries/mod.rs` (one
+module per area, each with its own `ENTRIES`) must match `runtime.entries`.
+
+Registry files are read and written through `part-numbers-app/src/store.rs`, which caches
+everything it loads or changes for the rest of the run (the host publishes writes only when the
+run succeeds). Their shapes, size limits and migrations are in `part-numbers-core/src/registry.rs`.
 
 ## Where each spec section lives
 
@@ -46,10 +50,10 @@ and the module into `dist/part-numbers.zip`.
 | §2 Record model | `part-numbers-core` (stage 2) |
 | §3 Numbering schemes | `part-numbers-core` (stage 2) |
 | §4–5 Revisions, supersession | `part-numbers-core` (stage 2) |
-| §6.3 Registry layout, §6.4 owner.json | `part-numbers-core` (stage 3); `part-numbers-app/src/owner.rs` |
-| §7 Integration | `part-numbers-app/src/entries.rs`, `plugin.json` `runtime.commands` (stage 4) |
+| §6.3 Registry layout, §6.4 owner.json | `part-numbers-core/src/registry.rs`; `part-numbers-app/src/store.rs`, `owner.rs` |
+| §7 Integration | `part-numbers-app/src/entries/` (`records.rs`, `design.rs`), `plugin.json` `runtime.commands` (stage 4) |
 | §8 Identity and time | `part-numbers-app/src/owner.rs`, `Host::now_ms` |
-| §9 User interface | `part-numbers-app/src/ui.rs`, `part-numbers-core/src/strings.rs` (stage 5) |
-| §10 Import and export | stage 6 |
+| §9 User interface | `part-numbers-app/src/ui.rs`, `entries/panel.rs`, `entries/settings.rs`, `part-numbers-core/src/strings.rs` (stage 5) |
+| §10 Import and export | `part-numbers-app/src/entries/csv.rs` (stage 6) |
 | §11 Manifest | `part-numbers/plugin.json`, checked by `xtask/src/main.rs` |
 | §12 Repository | `AGENTS.md`, `skills/`, `xtask/`, `.github/` |

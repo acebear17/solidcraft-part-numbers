@@ -28,7 +28,7 @@ In scope: anything in this repository, for example
 - reading registry files, `config.json` or CSV imports that are malformed or hostile
   (crashes, hangs, unbounded memory, writing outside the registry folder);
 - user-supplied regular expressions and other scheme settings;
-- the owner check, so another install can write to a registry it does not own;
+- getting past the owner check, so that another install can write to a registry it does not own;
 - the build, packaging and release scripts, and the GitHub workflows.
 
 Out of scope: problems in SolidCraft itself or its plugin host. Report those privately to the

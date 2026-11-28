@@ -18,3 +18,10 @@ description: Read before changing any file the plugin reads or writes in the reg
 - `owner.json` (`crates/part-numbers-app/src/owner.rs`): `{schema_version: 1, install_id,
   since_ms}`. `install_id` is 32 lowercase hex characters, kept in per-user storage. Another id
   means read-only.
+- Shapes, size checks and migrations: `crates/part-numbers-core/src/registry.rs` (`decode` checks
+  size, JSON, `schema_version` and runs `migrate`, then each shape's `check`). A missing or newer
+  `schema_version` is refused; never write over a newer file.
+- I/O: `crates/part-numbers-app/src/store.rs`. Reads see committed files only, so the store
+  caches every file it loads or changes for the run. Go through `Store`, not `Host::read_file`.
+- Index buckets: FNV-1a of the pn mod 256, `index/00.json`..`index/ff.json`. Frozen.
+- Offline cache (§6.6): per-user key `recent_rows`, newest first, within 40 KiB.

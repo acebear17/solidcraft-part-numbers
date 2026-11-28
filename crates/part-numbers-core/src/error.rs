@@ -85,6 +85,33 @@ pub enum Error {
     LinksOutOfSync(String),
     TextTooLong,
     ReasonRequired,
+
+    // Registry files (§6.3)
+    /// The file is not a registry file this version can read (the reason is for the log).
+    BadFile {
+        file: String,
+        reason: String,
+    },
+    /// The file was written by a newer plugin version.
+    NewerFile {
+        file: String,
+        version: u64,
+    },
+    FileTooLarge(String),
+    RegistryFull,
+    /// Another record already has this part number.
+    DuplicateNumber(String),
+    /// The host refused a registry read or write.
+    Storage(String),
+}
+
+impl Error {
+    pub fn bad_file(file: &str, reason: impl ToString) -> Self {
+        Self::BadFile {
+            file: file.into(),
+            reason: reason.to_string(),
+        }
+    }
 }
 
 impl std::error::Error for Error {}

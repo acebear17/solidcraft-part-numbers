@@ -39,7 +39,7 @@ impl FakeHost {
 
     /// Runs an entry the way SolidCraft does: writes are kept only when it succeeds.
     pub fn run(&mut self, entry: &str, params: Value) -> Result<Value, HostError> {
-        let effect = crate::ENTRIES.iter().find(|e| e.name == entry).map(|e| e.effect);
+        let effect = crate::entries::find(entry).map(|e| e.effect);
         self.read_only_run = effect == Some(crate::Effect::Read);
         self.pending.clear();
         let user_before = self.user.clone();

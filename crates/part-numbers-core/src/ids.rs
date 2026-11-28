@@ -6,7 +6,7 @@
 //! the ID only has to tell one workstation from another, not resist an attacker.
 
 /// FNV-1a, 64 bits.
-fn fnv1a(bytes: &[u8], seed: u64) -> u64 {
+pub(crate) fn fnv1a(bytes: &[u8], seed: u64) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ seed;
     for b in bytes {
         hash ^= u64::from(*b);

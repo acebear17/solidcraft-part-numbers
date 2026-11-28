@@ -1,23 +1,11 @@
-//! The manifest's entries. `ENTRIES` must list exactly the entries in `part-numbers/plugin.json`
-//! (`cargo xtask ci` checks it).
+//! Status entries: the registry's state and setting it up (Stage 1).
 
+use super::{Effect, EntrySpec};
 use crate::host::{Cell, Datum, Host, HostError};
 use crate::owner::{self, Access};
 use crate::ui::STATUS_BIND;
 use part_numbers_core::strings as s;
 use serde_json::{Value, json};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Effect {
-    Read,
-    Edit,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct EntrySpec {
-    pub name: &'static str,
-    pub effect: Effect,
-}
 
 pub const ENTRIES: &[EntrySpec] = &[
     EntrySpec {
@@ -30,12 +18,12 @@ pub const ENTRIES: &[EntrySpec] = &[
     },
 ];
 
-pub fn execute(host: &mut impl Host, entry: &str, params: &Value) -> Result<Value, HostError> {
-    match entry {
+pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<Value, HostError>> {
+    Some(match entry {
         "refresh" => refresh(host),
         "set-up" => set_up(host, params),
-        _ => Err(HostError::invalid("entry", format!("no entry `{entry}`"))),
-    }
+        _ => return None,
+    })
 }
 
 fn display_name(host: &mut impl Host) -> Result<Option<String>, HostError> {

@@ -4,7 +4,7 @@
 
 mod zip;
 
-use part_numbers_app::{ENTRIES, Effect};
+use part_numbers_app::{Effect, entries};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::fs;
@@ -384,14 +384,14 @@ fn check_manifest() -> Result {
             )
         })
         .collect();
-    for spec in ENTRIES {
+    for spec in entries() {
         match declared.iter().find(|(name, _)| name == spec.name) {
             None => problems.push(format!(
-                "entry `{}` is in ENTRIES (entries.rs) but not in plugin.json",
+                "entry `{}` is in entries() (entries/) but not in plugin.json",
                 spec.name
             )),
             Some((_, effect)) if effect != effect_name(spec.effect) => problems.push(format!(
-                "entry `{}` has effect `{effect}` in plugin.json but {} in entries.rs",
+                "entry `{}` has effect `{effect}` in plugin.json but {} in entries/",
                 spec.name,
                 effect_name(spec.effect)
             )),
@@ -399,9 +399,9 @@ fn check_manifest() -> Result {
         }
     }
     for (name, _) in &declared {
-        if !ENTRIES.iter().any(|e| e.name == name) {
+        if !entries().any(|e| e.name == name) {
             problems.push(format!(
-                "entry `{name}` is in plugin.json but not in ENTRIES (entries.rs)"
+                "entry `{name}` is in plugin.json but not in entries() (entries/)"
             ));
         }
     }
@@ -414,7 +414,7 @@ fn check_manifest() -> Result {
             cases.insert(entry.to_owned());
         }
     }
-    for spec in ENTRIES {
+    for spec in entries() {
         if !cases.contains(spec.name) {
             problems.push(format!(
                 "entry `{}` has no case in {PACKAGE}/tests/ (add <entry>-<case>.json)",
