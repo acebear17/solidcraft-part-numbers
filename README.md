@@ -1,0 +1,64 @@
+# Part Numbers
+
+A SolidCraft plugin that gives parts, assemblies
+and drawings unique part numbers. It issues numbers from schemes you define, tracks revisions and
+which numbers supersede which, and keeps the registry as plain JSON files in a folder you choose.
+It is meant for individuals and small shops; it is not a PDM system and never uses the network.
+
+The design is in [SPEC-plugin-part-number.md](SPEC-plugin-part-number.md); §14 lists what is
+still open. The plugin has a docked panel for searching the registry, checking the open design and
+viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
+void them, and to import and export CSV and BOMs.
+
+## Install
+
+You need SolidCraft 0.51.2 or later, on the desktop (plugins do not run in the web build).
+
+1. Download `part-numbers.zip` from the
+   [latest release](https://github.com/acebear17/solidcraft-part-numbers/releases/latest).
+   GitHub shows the file's sha256 next to it if you want to check the download.
+2. In SolidCraft, open **Preferences > Plugins**, choose **Install plugin…** and pick the zip.
+3. The confirmation screen lists what the plugin asks for. Choose the `registry` folder with
+   **Browse…**, check the rest and press **Install**.
+
+SolidCraft checks this repository's releases for updates and offers new versions in the same
+place.
+
+## Permissions and why
+
+| Permission | Why |
+|---|---|
+| `files`: `registry`, read and write | The registry lives in one folder you pick when you install the plugin. The plugin reads and writes only inside it. |
+| `clock` | Records when a number was issued, revised or superseded. |
+| `file` command group | Offers **Save As** under the new number after you assign one (spec §11). |
+
+The plugin also uses these capabilities: `commands`, `ui`, `user-storage` (your per-user
+settings), `forms` and `dialog` (set-up and assignment dialogs) and `design` (identifies
+the open design and follows its changes). `host` is optional and only used to
+detect host features.
+
+There is no network access: SolidCraft refuses it for plugins, and the build rejects network
+crates.
+
+## Build from source
+
+Install Rust with rustup (`rust-toolchain.toml` selects the toolchain and the
+`wasm32-unknown-unknown` target), `wasm-tools` and Python 3. Then:
+
+```sh
+cargo xtask ci        # every check CI runs, ending with dist/part-numbers.zip
+cargo xtask package   # just build the zip
+```
+
+With `solidcraft-cli` on PATH, `cargo xtask ci` also runs `plugin check` and `plugin test`
+against the real host. Install the zip from `dist/` as above.
+
+## Contributing and security
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to pick up an issue, claim it and open a PR.
+- [AGENTS.md](AGENTS.md): the rules every change follows and where to read before you start.
+- [SECURITY.md](SECURITY.md): report security problems privately, not as issues.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

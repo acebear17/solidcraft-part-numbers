@@ -31,9 +31,13 @@ against the real host in `solidcraft-cli plugin test` (cases in `part-numbers/te
 
 ## Package
 
-`part-numbers/` is the package folder (its name must match the plugin id): `plugin.json`, the
+`part-numbers/` is the package folder, named after the plugin id: `plugin.json`, the
 built `part-numbers.wasm` (not committed) and `tests/`. `cargo xtask package` zips `plugin.json`
-and the module into `dist/part-numbers.zip`.
+and the module, flat at the top of the archive, into `dist/part-numbers.zip` (stored entries, a
+fixed timestamp so builds repeat; `xtask/src/zip.rs`). It then reads the zip back with Python's
+`zipfile` and checks the entry names, CRCs and the manifest's id, module and version against the
+host's install rules. `cargo xtask release` (`xtask/src/release.rs`) bumps the version and runs
+ci; see `skills/releasing/SKILL.md`.
 
 `runtime.ui` in `plugin.json` is generated from `crates/part-numbers-app/src/ui.rs` by
 `cargo xtask manifest --write`; CI fails when they differ. `entries()` in `entries/mod.rs` (one

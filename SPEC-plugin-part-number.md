@@ -310,7 +310,7 @@ Decisions (Stage 6):
 | Long operations | Import, export and bulk assign declared as `job: true` |
 | `updates` | `{"github": "acebear17/solidcraft-part-numbers"}` |
 | `min_host_version` | `0.51.2`, the release the WIT in `crates/plugin/wit/` was copied from and the plugin is tested against (Q59). |
-| Package folder | `part-numbers/` (the host requires the folder name to equal the plugin id). |
+| Package folder | `part-numbers/` in the repo, named after the plugin id. The release zip holds `plugin.json` and `part-numbers.wasm` at its top level with no folder (the host also accepts one top-level folder of any name); SolidCraft installs it into `plugins/<id>/`, taking the id from the manifest. |
 | Entry names | Lowercase with dashes (`set-up`, not `set_up`); the host refuses underscores and allows at most 32 entries, all of one kind. |
 
 Release assets: tag `vX.Y.Z`, asset `part-numbers.zip` or `part-numbers-X.Y.Z.zip`, stable release.
@@ -332,7 +332,7 @@ The repo must let anyone contribute with their own coding agent (Claude Code, Co
 | `SPEC-plugin-part-number.md` | This spec, kept current; decisions changed by PRs update it in the same PR. |
 
 ### 12.2 One command checks everything
-- `cargo xtask ci` runs, in order: format check, clippy with warnings denied, unit tests, registry JSON Schema validation against fixtures, component build, manifest validation, package build (`part-numbers.zip`), and a check that `AGENTS.md`'s skill table matches the `skills/` folder.
+- `cargo xtask ci` runs, in order: format check, clippy with warnings denied, unit tests, registry JSON Schema validation against fixtures, component build, manifest validation, package build (`part-numbers.zip`, read back with Python's `zipfile` to check its entries and manifest), and a check that `AGENTS.md`'s skill table matches the `skills/` folder.
 - CI on GitHub runs exactly the same command, so a green local run means a green PR.
 - Every check prints what failed and how to fix it, so an agent can act on the output without guessing.
 
@@ -356,7 +356,7 @@ The repo must let anyone contribute with their own coding agent (Claude Code, Co
 - Claim work by opening a draft PR; lowest PR number wins.
 - PR template: summary, linked issue, spec sections touched, `cargo xtask ci` output, screenshots for visible changes.
 - A dev container / reproducible toolchain file (`rust-toolchain.toml` pinning the toolchain and the `wasm32-unknown-unknown` target) so agents start from the same environment.
-- Release steps scripted (`cargo xtask release X.Y.Z`): bumps the manifest version, builds the zip and drafts the GitHub release with the asset named per §11.
+- Release steps scripted (`cargo xtask release X.Y.Z`): on a clean tree with `solidcraft-cli` installed (a release always runs the real host checks) it bumps the version in `Cargo.toml`, `Cargo.lock` and the manifest, runs `cargo xtask ci` (which builds the zip with the asset named per §11 and reads it back with Python's `zipfile`), and prints the `gh release create vX.Y.Z --draft` command. It never runs `gh`, tags or pushes: a maintainer commits the bump through a PR, drafts the release and publishes it after installing the zip.
 
 ---
 

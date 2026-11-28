@@ -11,13 +11,14 @@ change touches, and update the spec in the same PR when a decision changes.
 |---|---|
 | Everything CI runs | `cargo xtask ci` |
 | Build the component | `cargo xtask build` (writes `part-numbers/part-numbers.wasm`) |
-| Build the zip | `cargo xtask package` (writes `dist/part-numbers.zip`) |
+| Build the zip | `cargo xtask package` (writes `dist/part-numbers.zip` and checks it with Python's `zipfile`) |
 | Regenerate the manifest's `runtime.ui` | `cargo xtask manifest --write` |
+| Prepare a release | `cargo xtask release X.Y.Z` (bumps, runs ci, prints the `gh` command; `skills/releasing/SKILL.md`) |
 | Unit and fake-host tests | `cargo test --workspace --exclude part-numbers-plugin` |
 | Real host checks | `solidcraft-cli plugin check part-numbers` and `solidcraft-cli plugin test part-numbers --require-cases` |
 
 `rust-toolchain.toml` selects the stable toolchain and the `wasm32-unknown-unknown` target. You also need
-`wasm-tools`. `solidcraft-cli` is optional locally: without it `cargo xtask ci` prints a SKIP line.
+`wasm-tools` and Python 3 (the zip check). `solidcraft-cli` is optional locally: without it `cargo xtask ci` prints a SKIP line.
 Every failing check says what to do next.
 
 ## Hard rules (spec §12.3)

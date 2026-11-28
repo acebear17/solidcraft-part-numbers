@@ -1,4 +1,9 @@
-//! A minimal writer for stored (uncompressed) zip archives, enough for a plugin package.
+//! A minimal writer for stored (uncompressed) zip archives, enough for a plugin package, and a
+//! check that reads the result back with Python's `zipfile`, an independent reader.
+
+use serde_json::Value;
+use std::path::Path;
+use std::process::Command;
 
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
@@ -76,9 +81,139 @@ pub fn build(files: &[(&str, Vec<u8>)]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// Reads `path` with Python's `zipfile` (the CRC of every entry, the entry names and methods,
+/// the manifest inside) and returns `{names, bad, methods, manifest, sha256}`. Python runs
+/// isolated (`-I`), with the path as an argument.
+pub fn inspect(path: &Path) -> Result<Value, String> {
+    const SCRIPT: &str = r#"
+import hashlib, json, sys, zipfile
+path = sys.argv[1]
+with zipfile.ZipFile(path) as z:
+    names = z.namelist()
+    bad = z.testzip()
+    methods = sorted({i.compress_type for i in z.infolist()})
+    manifest = json.loads(z.read("plugin.json")) if "plugin.json" in names else None
+with open(path, "rb") as f:
+    sha = hashlib.sha256(f.read()).hexdigest()
+print(json.dumps({"names": names, "bad": bad, "methods": methods, "manifest": manifest, "sha256": sha}))
+"#;
+    let mut tried = Vec::new();
+    for python in ["python3", "python"] {
+        match Command::new(python).arg("-I").arg("-c").arg(SCRIPT).arg(path).output() {
+            Ok(out) if out.status.success() => {
+                return serde_json::from_slice(&out.stdout)
+                    .map_err(|e| format!("the {python} zipfile check printed no JSON: {e}"));
+            }
+            Ok(out) => {
+                return Err(format!(
+                    "Python's zipfile cannot read {}:\n{}\nfix: the zip writer in xtask/src/zip.rs is broken",
+                    path.display(),
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ));
+            }
+            Err(e) => tried.push(format!("{python}: {e}")),
+        }
+    }
+    Err(format!(
+        "no Python to check the zip with ({})\nfix: install Python 3 (`python3` or `python` on PATH)",
+        tried.join("; ")
+    ))
+}
+
+/// Problems with a package zip as [`inspect`] saw it, against SolidCraft's install rules (one
+/// plugin, `plugin.json` and its module at the top of the zip, intact entries) and the expected
+/// id, module and version.
+pub fn package_problems(info: &Value, id: &str, module: &str, version: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let names: Vec<&str> = info["names"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if names != ["plugin.json", module] {
+        problems.push(format!(
+            "entries are {names:?}, expected [\"plugin.json\", \"{module}\"] at the top of the zip"
+        ));
+    }
+    if !info["bad"].is_null() {
+        problems.push(format!("entry {} fails its CRC check", info["bad"]));
+    }
+    if info["methods"] != serde_json::json!([0]) {
+        problems.push(format!(
+            "entries should be stored (method 0), found methods {}",
+            info["methods"]
+        ));
+    }
+    let manifest = &info["manifest"];
+    if manifest["id"] != id {
+        problems.push(format!("plugin.json id is {}, expected \"{id}\"", manifest["id"]));
+    }
+    if manifest["runtime"]["module"] != module {
+        problems.push(format!(
+            "runtime.module is {}, expected \"{module}\"",
+            manifest["runtime"]["module"]
+        ));
+    }
+    if manifest["version"] != version {
+        problems.push(format!(
+            "plugin.json version is {}, expected \"{version}\"",
+            manifest["version"]
+        ));
+    }
+    problems
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn written(name: &str, files: &[(&str, Vec<u8>)]) -> Value {
+        let dir = std::env::temp_dir().join(format!("xtask-zip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(name);
+        std::fs::write(&path, build(files).unwrap()).unwrap();
+        let info = inspect(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        info
+    }
+
+    const MANIFEST: &[u8] = br#"{"id": "acme", "version": "1.2.3", "runtime": {"module": "acme.wasm"}}"#;
+
+    #[test]
+    fn python_reads_what_we_write() {
+        let info = written(
+            "good.zip",
+            &[
+                ("plugin.json", MANIFEST.to_vec()),
+                ("acme.wasm", vec![0, 97, 115, 109, 255]),
+            ],
+        );
+        assert_eq!(info["names"], serde_json::json!(["plugin.json", "acme.wasm"]));
+        assert!(info["bad"].is_null());
+        assert_eq!(info["sha256"].as_str().map(str::len), Some(64));
+        assert!(package_problems(&info, "acme", "acme.wasm", "1.2.3").is_empty());
+    }
+
+    #[test]
+    fn wrong_layouts_are_reported() {
+        let info = written(
+            "nested.zip",
+            &[
+                ("acme/plugin.json", MANIFEST.to_vec()),
+                ("acme/acme.wasm", vec![1]),
+                ("tests/x.json", b"{}".to_vec()),
+            ],
+        );
+        let problems = package_problems(&info, "acme", "acme.wasm", "1.2.3");
+        assert!(problems.iter().any(|p| p.starts_with("entries are")), "{problems:?}");
+        assert!(problems.iter().any(|p| p.contains("id is null")), "{problems:?}");
+
+        let info = written("old.zip", &[("plugin.json", MANIFEST.to_vec()), ("acme.wasm", vec![1])]);
+        let problems = package_problems(&info, "acme", "acme.wasm", "2.0.0");
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("version"));
+    }
 
     #[test]
     fn crc_matches_the_reference_value() {

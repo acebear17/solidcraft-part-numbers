@@ -2,6 +2,7 @@
 //!
 //! Every failure says what to run or change to fix it.
 
+mod release;
 mod schema;
 mod zip;
 
@@ -55,13 +56,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
-        ["ci"] => ci(),
+        ["ci"] => ci(false),
         ["build"] => build_component(),
         ["package"] => build_component().and_then(|()| package()),
         ["manifest"] => check_manifest(),
         ["manifest", "--write"] => write_manifest(),
-        ["release", version] => release(version, false),
-        ["release", version, "--draft"] => release(version, true),
+        ["release", version] => release(version),
         _ => Err(USAGE.into()),
     };
     if let Err(message) = result {
@@ -73,11 +73,10 @@ fn main() {
 const USAGE: &str = "usage:
   cargo xtask ci                    every check, in the order GitHub runs them
   cargo xtask build                 build the component into part-numbers/part-numbers.wasm
-  cargo xtask package               build, then dist/part-numbers.zip
+  cargo xtask package               build, then dist/part-numbers.zip (checked with Python's zipfile)
   cargo xtask manifest [--write]    check part-numbers/plugin.json (--write fixes runtime.ui)
-  cargo xtask release X.Y.Z [--draft]
-                                    bump the version, run ci, and (with --draft) draft the
-                                    GitHub release with dist/part-numbers.zip";
+  cargo xtask release X.Y.Z         on a clean tree: bump the version, run ci, build the zip and
+                                    print the `gh release create` command to run by hand";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -113,7 +112,8 @@ fn read_json(path: &Path) -> Result<Value> {
     serde_json::from_str(&text).map_err(|e| format!("{} is not valid JSON: {e}\nfix: correct the JSON", path.display()))
 }
 
-fn ci() -> Result {
+/// `require_host` turns a missing solidcraft-cli into an error instead of a SKIP line.
+fn ci(require_host: bool) -> Result {
     step("format");
     let mut cmd = cargo();
     cmd.args(["fmt", "--all", "--", "--check"]);
@@ -179,7 +179,7 @@ fn ci() -> Result {
     check_skills()?;
 
     step("SolidCraft: plugin check and plugin test");
-    solidcraft_checks()?;
+    solidcraft_checks(require_host)?;
 
     println!("\nxtask: ci passed");
     Ok(())
@@ -325,17 +325,21 @@ fn manifest_path() -> PathBuf {
 
 fn workspace_version() -> Result<String> {
     let text = fs::read_to_string(root().join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
-    let mut in_package = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_package = line == "[workspace.package]";
-        } else if in_package && let Some(v) = line.strip_prefix("version = ") {
-            return Ok(v.trim_matches('"').to_owned());
-        }
-    }
-    Err("no version in [workspace.package] of Cargo.toml".into())
+    release::workspace_version(&text)
 }
+
+/// SolidCraft's rule for entry names (spec §11): lowercase letters, digits and dashes.
+fn entry_name_ok(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && !name.ends_with('-')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// The host allows at most this many entries.
+const MAX_ENTRIES: usize = 32;
 
 fn effect_name(effect: Effect) -> &'static str {
     match effect {
@@ -386,6 +390,19 @@ fn check_manifest() -> Result {
             )
         })
         .collect();
+    if declared.len() > MAX_ENTRIES {
+        problems.push(format!(
+            "{} entries; SolidCraft allows at most {MAX_ENTRIES}",
+            declared.len()
+        ));
+    }
+    for (name, _) in &declared {
+        if !entry_name_ok(name) {
+            problems.push(format!(
+                "entry `{name}`: use lowercase letters, digits and dashes (`set-up`, not `set_up`)"
+            ));
+        }
+    }
     for spec in entries() {
         match declared.iter().find(|(name, _)| name == spec.name) {
             None => problems.push(format!(
@@ -465,7 +482,23 @@ fn package() -> Result {
     fs::create_dir_all(&dist).map_err(|e| format!("dist/: {e}"))?;
     let out = dist.join(ZIP);
     fs::write(&out, &archive).map_err(|e| format!("{}: {e}", out.display()))?;
-    println!("{} ({} bytes; tests are left out)", out.display(), archive.len());
+    let info = zip::inspect(&out)?;
+    let version = workspace_version()?;
+    let problems = zip::package_problems(&info, PACKAGE, MODULE, &version);
+    if !problems.is_empty() {
+        return Err(format!(
+            "{} does not install as a SolidCraft plugin:\n  {}\nfix: see package() in xtask/src/main.rs",
+            out.display(),
+            problems.join("\n  ")
+        ));
+    }
+    println!(
+        "{} ({} bytes; tests are left out)\nzipfile: {} intact, sha256 {}",
+        out.display(),
+        archive.len(),
+        info["names"],
+        info["sha256"].as_str().unwrap_or("?")
+    );
     Ok(())
 }
 
@@ -513,14 +546,17 @@ fn check_skills() -> Result {
     }
 }
 
-fn solidcraft_checks() -> Result {
-    let found = Command::new("solidcraft-cli")
+fn solidcraft_found() -> bool {
+    Command::new("solidcraft-cli")
         .arg("--version")
         .output()
-        .is_ok_and(|o| o.status.success());
-    if !found {
+        .is_ok_and(|o| o.status.success())
+}
+
+fn solidcraft_checks(require: bool) -> Result {
+    if !solidcraft_found() {
         let message = "solidcraft-cli is not on PATH, so `plugin check` and `plugin test` did not run";
-        if std::env::var_os("XTASK_REQUIRE_SOLIDCRAFT").is_some() {
+        if require || std::env::var_os("XTASK_REQUIRE_SOLIDCRAFT").is_some() {
             return Err(format!("{message}\nfix: install SolidCraft 0.51.2 or later"));
         }
         println!(
@@ -537,55 +573,115 @@ fn solidcraft_checks() -> Result {
     run(cmd, "fix the failing cases above (cases are in part-numbers/tests/)")
 }
 
-fn release(version: &str, draft: bool) -> Result {
-    let parts: Vec<&str> = version.split('.').collect();
-    if parts.len() != 3
-        || parts
-            .iter()
-            .any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
-    {
-        return Err(format!("`{version}` is not X.Y.Z"));
+/// Files the release command rewrites; on failure, these are the ones to restore.
+const BUMPED: &str = "Cargo.toml Cargo.lock part-numbers/plugin.json";
+
+fn check_clean_tree() -> Result {
+    let output = Command::new("git")
+        .args(["status", "--porcelain"])
+        .current_dir(root())
+        .output()
+        .map_err(|e| format!("could not run git: {e}\nfix: install git and run this in a clone"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "git status failed: {}\nfix: run this in a git clone of the repository",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
-    let old = workspace_version()?;
-    if old != version {
-        let cargo_toml = root().join("Cargo.toml");
-        let text = fs::read_to_string(&cargo_toml).map_err(|e| e.to_string())?;
-        let text = text.replacen(&format!("version = \"{old}\""), &format!("version = \"{version}\""), 1);
-        fs::write(&cargo_toml, text).map_err(|e| e.to_string())?;
-        let path = manifest_path();
-        let mut manifest = read_json(&path)?;
-        manifest["version"] = Value::String(version.into());
-        save_json(&path, &manifest)?;
-        let mut cmd = cargo();
-        cmd.args(["update", "--workspace"]);
-        run(cmd, "check Cargo.toml")?;
-        println!("version {old} -> {version} in Cargo.toml and plugin.json");
+    if output.stdout.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "the working tree is not clean:\n{}\nfix: commit or remove these changes, then release again",
+            String::from_utf8_lossy(&output.stdout).trim_end()
+        ))
     }
-    ci()?;
-    let tag = format!("v{version}");
-    let asset = root().join("dist").join(ZIP);
-    if !draft {
-        println!(
-            "\nCommit the version bump, push it, then draft the release:\n  gh release create {tag} {} --draft --title {tag} --generate-notes",
-            asset.display()
+}
+
+/// Names and `Cargo.toml` paths of the workspace's crates.
+fn workspace_crates() -> Result<Vec<(String, PathBuf)>> {
+    let output = cargo()
+        .args(["metadata", "--format-version", "1", "--no-deps", "--offline"])
+        .output()
+        .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "cargo metadata failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    let meta: Value = serde_json::from_slice(&output.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
+    let crates: Vec<(String, PathBuf)> = meta["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            Some((
+                p["name"].as_str()?.to_owned(),
+                PathBuf::from(p["manifest_path"].as_str()?),
+            ))
+        })
+        .collect();
+    if crates.is_empty() {
+        return Err("cargo metadata lists no workspace crates".into());
+    }
+    Ok(crates)
+}
+
+fn read_text(path: &Path) -> Result<String> {
+    fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
+}
+
+fn write_text(path: &Path, text: &str) -> Result {
+    fs::write(path, text).map_err(|e| format!("cannot write {}: {e}", path.display()))
+}
+
+/// `cargo xtask release X.Y.Z` (spec §12.5). It bumps and checks; a person tags and publishes.
+fn release(version: &str) -> Result {
+    let new = release::parse_version(version)?;
+    check_clean_tree()?;
+    let old_text = workspace_version()?;
+    let old = release::parse_version(&old_text)?;
+    release::check_newer(old, new)?;
+    if !solidcraft_found() {
+        return Err(
+            "a release runs `plugin check` and `plugin test` in the real host, and solidcraft-cli is not on PATH\nfix: install SolidCraft 0.51.2 or later, then release again".into(),
         );
-        return Ok(());
     }
-    let status = Command::new("git")
-        .args(["status", "--porcelain", "--untracked-files=no"])
-        .output();
-    if status.is_ok_and(|o| !o.stdout.is_empty()) {
-        return Err("uncommitted changes\nfix: commit the version bump and push it before drafting the release".into());
+
+    // Work out every new file before writing any, so a refusal leaves the tree as it was.
+    let crates = workspace_crates()?;
+    for (name, path) in &crates {
+        release::check_member_toml(name, &read_text(path)?)?;
     }
-    let mut cmd = Command::new("gh");
-    cmd.args(["release", "create", &tag])
-        .arg(&asset)
-        .args(["--draft", "--title", &tag, "--generate-notes"]);
-    run(
-        cmd,
-        "log in with `gh auth login`, and push the commit the tag points at",
-    )?;
-    println!("drafted {tag}; publish it on GitHub after checking the notes");
+    let members: Vec<&str> = crates.iter().map(|(name, _)| name.as_str()).collect();
+    let cargo_toml = root().join("Cargo.toml");
+    let cargo_lock = root().join("Cargo.lock");
+    let manifest = manifest_path();
+    let manifest_text = read_text(&manifest)?;
+    if read_json(&manifest)?["version"] != old_text.as_str() {
+        return Err(format!(
+            "part-numbers/plugin.json and Cargo.toml disagree before the bump\nfix: set \"version\" in part-numbers/plugin.json to {old_text}, commit, and release again"
+        ));
+    }
+    let new_toml = release::bump_cargo_toml(&read_text(&cargo_toml)?, new)?;
+    let new_lock = release::bump_lock(&read_text(&cargo_lock)?, &members, new)?;
+    let new_manifest = release::bump_manifest(&manifest_text, &old_text, new)?;
+    write_text(&cargo_toml, &new_toml)?;
+    write_text(&cargo_lock, &new_lock)?;
+    write_text(&manifest, &new_manifest)?;
+    println!(
+        "version {old} -> {new} in Cargo.toml (all {} crates), Cargo.lock and part-numbers/plugin.json",
+        members.len()
+    );
+
+    // `ci` ends by building and checking dist/part-numbers.zip against the new version.
+    ci(true).map_err(|e| {
+        format!(
+            "{e}\n\nThe version bump is still in place ({BUMPED}).\nfix: undo it with `git restore {BUMPED}`, fix the problem, commit, and release again"
+        )
+    })?;
+    println!("\n{}", release::next_steps(new, &format!("dist/{ZIP}")));
     Ok(())
 }
 
@@ -604,6 +700,26 @@ mod tests {
         assert!(!licence_ok("LGPL-2.1-or-later"));
         assert!(licence_ok("MIT OR GPL-3.0"));
         assert!(!licence_ok("MIT AND GPL-3.0"));
+    }
+
+    #[test]
+    fn package_names_follow_the_plugin_id() {
+        // §11: the release asset is `<id>.zip` and the module is `<id>.wasm`.
+        assert_eq!(ZIP, format!("{PACKAGE}.zip"));
+        assert_eq!(MODULE, format!("{PACKAGE}.wasm"));
+        let manifest: Value = serde_json::from_str(include_str!("../../part-numbers/plugin.json")).unwrap();
+        assert_eq!(manifest["id"], PACKAGE);
+        assert_eq!(manifest["runtime"]["module"], MODULE);
+    }
+
+    #[test]
+    fn entry_names() {
+        for good in ["assign", "set-type", "a1", "x"] {
+            assert!(entry_name_ok(good), "{good}");
+        }
+        for bad in ["", "-a", "a-", "Assign", "set_type", "a b", "ä"] {
+            assert!(!entry_name_ok(bad), "{bad}");
+        }
     }
 
     #[test]

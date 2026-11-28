@@ -20,9 +20,18 @@ Security problems are not issues: report them privately as [SECURITY.md](SECURIT
 
 - Install Rust with rustup. `rust-toolchain.toml` selects the version and the
   `wasm32-unknown-unknown` target.
-- Install `wasm-tools` (`cargo install wasm-tools --locked`).
+- Install `wasm-tools` (`cargo install wasm-tools --version 1.263.0 --locked`, the version CI uses).
+- Python 3 as `python3` or `python`: `cargo xtask package` reads the zip back with its `zipfile`
+  module.
 - Optional: SolidCraft 0.51.2 or later, for `solidcraft-cli plugin check/test` and for trying the
   plugin in the app.
+
+## Releases
+
+Maintainers release with `cargo xtask release X.Y.Z` on a clean `main` checkout with
+`solidcraft-cli` installed. It bumps the version, runs `cargo xtask ci` and prints the commands to
+run by hand; it never tags, pushes or publishes. The steps are in
+[skills/releasing/SKILL.md](skills/releasing/SKILL.md).
 
 ## Licence
 
