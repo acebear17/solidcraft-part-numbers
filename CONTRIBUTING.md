@@ -14,6 +14,8 @@ they are written down once, in [AGENTS.md](AGENTS.md). Please read it first.
 5. For anything visible in SolidCraft, attach screenshots (`skills/testing/SKILL.md` shows how).
 6. If your change alters a decision in `SPEC-plugin-part-number.md`, update the spec in the same PR.
 
+Security problems are not issues: report them privately as [SECURITY.md](SECURITY.md) describes.
+
 ## Setup
 
 - Install Rust with rustup. `rust-toolchain.toml` selects the version and the
