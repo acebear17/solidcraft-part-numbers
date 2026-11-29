@@ -299,3 +299,19 @@ fn sharing_is_refused_past_the_owner_share_and_for_members() {
     assert!(matches!(err, HostError::InvalidInput { .. }));
     assert!(!shop.writers.iter().any(|(p, w)| *w == BENCH && p == "config.json"));
 }
+
+#[test]
+fn members_fix_their_designs_without_writing_the_folder() {
+    let mut shop = shop();
+    let pn = ok(shop.assign(BENCH, json!({"description": "ACME bracket"})))["pn"].clone();
+    shop.host.replies.insert(
+        "document.inspect".into(),
+        json!({"metadata": {"part_number": pn, "revision": "01", "description": "Old words"}}),
+    );
+    let files = shop.host.files.clone();
+    let reply = ok(shop.run(BENCH, "fix-from-registry", json!({})));
+    assert_eq!(reply["fixed"], json!([pn]), "{reply}");
+    let metadata = &shop.host.replies["document.inspect"]["metadata"];
+    assert_eq!(metadata["description"], "ACME bracket");
+    assert_eq!(shop.host.files, files);
+}

@@ -248,8 +248,7 @@ fn components_are_fixed_in_the_same_step() {
     assert_eq!(component(&host, 3)["description"], "ACME bracket 2");
     assert_eq!(component(&host, 4)["part_number"], "NOPE-1");
 
-    // The Components tab now shows every part but the unknown one as fine.
-    ok(host.run("refresh", json!({})));
+    // The fix checks again, so the Components tab shows every part but the unknown one as fine.
     let rows: Vec<(String, String)> = (0..)
         .map_while(|i| {
             let cell = |key: &str| host.panel_text(&format!("/design_parts/{i}/{key}")).map(str::to_owned);
