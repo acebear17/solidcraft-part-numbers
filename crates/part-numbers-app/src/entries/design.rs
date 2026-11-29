@@ -2,6 +2,7 @@
 //!
 //! Reserved entry names: check-design.
 
+use super::panel::{self, Known};
 use super::records::design_info;
 use super::{Effect, EntrySpec};
 use crate::host::{Host, HostError};
@@ -36,14 +37,42 @@ fn status_word(status: Status) -> &'static str {
     }
 }
 
+/// The This design tab's rows for a check result.
+fn design_rows(record: Option<&Record>, pn: Option<&str>, warnings: &[Value]) -> Vec<(String, String)> {
+    let mut rows = vec![
+        (s::COLUMN_NUMBER.to_owned(), pn.unwrap_or(s::STATUS_NOT_SET).to_owned()),
+        (
+            s::COLUMN_REVISION.to_owned(),
+            record
+                .and_then(|r| r.revision.as_deref())
+                .unwrap_or(s::CHECK_NONE)
+                .to_owned(),
+        ),
+    ];
+    if let Some(record) = record {
+        rows.push((
+            s::COLUMN_STATUS.to_owned(),
+            panel::status_label(record.status).to_owned(),
+        ));
+    }
+    for w in warnings {
+        let message = w["message"].as_str().unwrap_or_default();
+        rows.push((s::DESIGN_WARNING.to_owned(), message.to_owned()));
+    }
+    if warnings.is_empty() {
+        rows.push((s::DESIGN_RESULT.to_owned(), s::DESIGN_OK.to_owned()));
+    }
+    rows
+}
+
 /// Read entry: what is wrong between the open design and its registry record (§7.1). Works on a
-/// read-only install too, since it only reads.
+/// read-only install too, since it only reads. Shows the result on the This design tab.
 fn check_design(host: &mut impl Host, _params: &Value) -> Result<Value, HostError> {
     if owner::access(host)? == Access::NotSetUp {
         return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP));
     }
     let info = design_info(host)?.ok_or_else(|| HostError::invalid("design", s::ERROR_NO_DESIGN))?;
-    let store = Store::new(host);
+    let mut store = Store::new(host);
     let mut warnings = Vec::new();
 
     let linked = match info.record_id {
@@ -106,8 +135,17 @@ fn check_design(host: &mut impl Host, _params: &Value) -> Result<Value, HostErro
         }
     }
 
+    let pn = record.as_ref().map(|r| r.pn.clone()).or(info.pn);
+    let design = design_rows(record.as_ref(), pn.as_deref(), &warnings);
+    panel::render(
+        &mut store,
+        Known {
+            design: Some(design),
+            ..Known::default()
+        },
+    )?;
     Ok(json!({
-        "pn": record.as_ref().map(|r| r.pn.clone()).or(info.pn),
+        "pn": pn,
         "revision": record.as_ref().and_then(|r| r.revision.clone()),
         "status": record.as_ref().map(|r| r.status),
         "warnings": warnings,

@@ -1,0 +1,14 @@
+{
+  "entry": "set-display-name",
+  "description": "The display name is kept for this user.",
+  "params": {
+    "display_name": "Sam Example"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "display_name": "Sam Example"
+      }
+    }
+  }
+}

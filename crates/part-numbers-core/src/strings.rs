@@ -250,3 +250,136 @@ impl core::fmt::Display for crate::csv::CsvError {
         }
     }
 }
+
+// Stage 5
+pub const TAB_REGISTRY: &str = "Registry";
+pub const TAB_THIS_DESIGN: &str = "This design";
+pub const TAB_SETTINGS: &str = "Settings";
+pub const BUTTON_CHECK_DESIGN: &str = "Check design";
+
+pub const FIELD_SEARCH: &str = "Search";
+pub const FIELD_TYPE: &str = "Type";
+pub const FIELD_STATUS: &str = "Status";
+pub const FIELD_PROJECT: &str = "Project";
+pub const FIELD_DISPLAY_NAME: &str = "Your name";
+
+pub const COLUMN_NUMBER: &str = "Number";
+pub const COLUMN_TYPE: &str = "Type";
+pub const COLUMN_REVISION: &str = "Rev";
+pub const COLUMN_STATUS: &str = "Status";
+pub const COLUMN_DESCRIPTION: &str = "Description";
+pub const COLUMN_DATE: &str = "Date";
+pub const COLUMN_ACTION: &str = "Action";
+pub const COLUMN_BY: &str = "By";
+pub const COLUMN_NOTE: &str = "Note";
+pub const COLUMN_NAME: &str = "Name";
+pub const COLUMN_PREFIX: &str = "Prefix";
+pub const COLUMN_SCHEME: &str = "Scheme";
+pub const COLUMN_ENABLED: &str = "On";
+pub const COLUMN_CODE: &str = "Code";
+pub const COLUMN_PATTERN: &str = "Pattern";
+pub const COLUMN_SEGMENT: &str = "Segment";
+pub const COLUMN_TEXT: &str = "Text";
+
+/// Status filter choices, in the order the panel shows them; the first means no filter.
+pub const STATUS_ANY: &str = "Any";
+pub const STATUS_ACTIVE: &str = "Active";
+pub const STATUS_SUPERSEDED: &str = "Superseded";
+pub const STATUS_OBSOLETE: &str = "Obsolete";
+pub const STATUS_VOID: &str = "Void";
+pub const STATUS_CHOICES: &[&str] = &[
+    STATUS_ANY,
+    STATUS_ACTIVE,
+    STATUS_SUPERSEDED,
+    STATUS_OBSOLETE,
+    STATUS_VOID,
+];
+pub const STATUS_RETIRED: &str = "Retired";
+pub const STATUS_OFFLINE: &str = "Offline: cached copy, read-only";
+pub const STATUS_UNREACHABLE: &str = "Registry unreachable";
+pub const STATUS_RESULTS: &str = "Results";
+pub const STATUS_INSTALL_ID: &str = "Install ID";
+pub const YES: &str = "Yes";
+pub const NO: &str = "No";
+
+pub const DESIGN_HINT: &str = "Checks the open design for missing, superseded and unknown numbers.";
+pub const DESIGN_WARNING: &str = "Warning";
+pub const DESIGN_RESULT: &str = "Result";
+pub const DESIGN_OK: &str = "No problems found";
+
+pub const DETAIL_PROJECT: &str = "Project";
+pub const DETAIL_MANUFACTURER: &str = "Manufacturer";
+pub const DETAIL_MPN: &str = "Manufacturer part number";
+pub const DETAIL_SUPPLIER: &str = "Supplier";
+pub const DETAIL_FILE: &str = "File";
+pub const DETAIL_SCHEME: &str = "Scheme";
+pub const DETAIL_MEANING: &str = "Meaning";
+pub const DETAIL_CACHED: &str = "Offline: only the cached summary is shown";
+
+pub const SEGMENT_FIXED: &str = "Fixed text";
+pub const SEGMENT_SUB_CODE: &str = "Sub-code";
+pub const SEGMENT_SEQ: &str = "Running number";
+pub const SEGMENT_YEAR: &str = "Year";
+pub const SEGMENT_FREE: &str = "Free entry";
+pub const SEGMENT_CHECK: &str = "Check digit";
+
+pub const SHOP_SKIP_LETTERS: &str = "Revision letters skipped";
+pub const SHOP_TEMPLATE: &str = "File-name template";
+pub const SHOP_NONE: &str = "None";
+
+pub const ACTION_ISSUED: &str = "Issued";
+pub const ACTION_EDITED: &str = "Edited";
+pub const ACTION_REVISED: &str = "Revised";
+pub const ACTION_RELEASED: &str = "Released";
+pub const ACTION_SUPERSEDED: &str = "Superseded";
+pub const ACTION_SUPERSEDES: &str = "Supersedes";
+pub const ACTION_OBSOLETED: &str = "Obsoleted";
+pub const ACTION_VOIDED: &str = "Voided";
+
+pub const ERROR_NO_RECORD: &str = "no such record";
+pub const ERROR_OFFLINE: &str = "the registry folder cannot be reached, so shop settings cannot be changed";
+pub const ERROR_NOTHING_TO_CHANGE: &str = "nothing to change";
+pub const ERROR_UNKNOWN_STATUS: &str = "status must be Any, Active, Superseded, Obsolete or Void";
+pub const ERROR_NEW_TYPE: &str = "a new type needs a name and a prefix";
+pub const ERROR_NO_PARENT: &str = "there is no such code to put this under";
+pub const ERROR_CODE_STATUS: &str = "code status must be active or retired";
+pub const ERROR_COUNTER: &str = "counter must be shared or per_code";
+pub const ERROR_DIGITS: &str = "this scheme has no running number";
+pub const ERROR_UNKNOWN_SCHEME: &str = "there is no scheme with this name";
+
+pub const PATTERN_SEQ_DIGIT: char = '#';
+pub const PATTERN_SUB_CODE: &str = "<sub-code>";
+pub const PATTERN_TYPE: &str = "<type>";
+pub const PATTERN_PROJECT: &str = "<project>";
+pub const PATTERN_YEAR: &str = "YYYY";
+pub const PATTERN_FREE: &str = "<free>";
+pub const PATTERN_CHECK: &str = "<check>";
+pub const PATTERN_PER_CODE: &str = " (counter per code)";
+
+/// `<Discipline>`: a code-list segment in a scheme pattern.
+pub fn pattern_code(list: &str) -> String {
+    format!("<{list}>")
+}
+
+/// A nested row in the code-list and replacement-chain tables, which have no tree view.
+pub fn indented(depth: usize, text: &str) -> String {
+    if depth == 0 {
+        text.into()
+    } else {
+        format!("{}↳ {text}", "\u{2003}".repeat(depth - 1))
+    }
+}
+
+/// "Simple v1": a scheme version in the settings table.
+pub fn scheme_version(name: &str, version: u32) -> String {
+    format!("{name} v{version}")
+}
+
+/// The results count line, with a hint when the list was cut short.
+pub fn results_count(n: usize, more: bool) -> String {
+    if more {
+        format!("{n} shown; narrow the search to see the rest")
+    } else {
+        format!("{n} found")
+    }
+}

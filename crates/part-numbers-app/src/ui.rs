@@ -36,6 +36,29 @@ pub struct Table {
     pub on_select: Option<&'static str>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldKind {
+    Text,
+    Choice,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Field {
+    pub key: &'static str,
+    pub label: &'static str,
+    pub kind: FieldKind,
+    pub choices: &'static [&'static str],
+    /// Entry run when the value changes; `None` makes the field read-only.
+    pub on_change: Option<&'static str>,
+}
+
+/// A form shows the values at `<bind>/<key>`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Form {
+    pub bind: &'static str,
+    pub fields: Vec<Field>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Widget {
     Group(Vec<u32>),
@@ -43,6 +66,7 @@ pub enum Widget {
     Toolbar(Vec<Button>),
     Table(Table),
     Text(&'static str),
+    Form(Form),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,46 +77,191 @@ pub struct Panel {
     pub nodes: Vec<Widget>,
 }
 
-/// Table bound at `/status`: one row per item, with `item` and `value` columns.
+/// Table bound at `/status`: one row per item, with `item` and `value` columns. It sits above
+/// the tabs, so it also carries the Offline badge (§6.6) and the search count.
 pub const STATUS_BIND: &str = "/status";
+/// Registry tab: search form, results, then the selected record's details, decode, history and
+/// replacement chain.
+pub const SEARCH_BIND: &str = "/search";
+pub const RESULTS_BIND: &str = "/results";
+pub const DETAILS_BIND: &str = "/details";
+pub const DECODE_BIND: &str = "/decode";
+pub const HISTORY_BIND: &str = "/history";
+pub const CHAIN_BIND: &str = "/chain";
+/// Settings tab: the personal form, then the shop settings as read-only tables. Each type row
+/// shows the latest version of its scheme and that version's pattern.
+pub const ME_BIND: &str = "/me";
+pub const TYPES_BIND: &str = "/types";
+pub const CODES_BIND: &str = "/codes";
+pub const SHOP_BIND: &str = "/shop";
+
+/// This design tab: what the last check found, one row per item (§7.1).
+pub const DESIGN_BIND: &str = "/design";
+
+/// What the This-design tab's button runs.
+pub const CHECK_DESIGN_ENTRY: &str = "check-design";
+
+fn col(key: &'static str, label: &'static str) -> Column {
+    Column { key, label, unit: None }
+}
+
+fn table(bind: &'static str, columns: Vec<Column>) -> Widget {
+    Widget::Table(Table {
+        bind,
+        row_id: "id",
+        columns,
+        select: Select::None,
+        on_select: None,
+    })
+}
+
+fn item_value(bind: &'static str) -> Widget {
+    table(bind, vec![col("item", s::COLUMN_ITEM), col("value", s::COLUMN_VALUE)])
+}
+
+fn text_field(key: &'static str, label: &'static str, on_change: Option<&'static str>) -> Field {
+    Field {
+        key,
+        label,
+        kind: FieldKind::Text,
+        choices: &[],
+        on_change,
+    }
+}
 
 pub fn panel() -> Panel {
-    let columns = vec![
-        Column {
-            key: "item",
-            label: s::COLUMN_ITEM,
-            unit: None,
-        },
-        Column {
-            key: "value",
-            label: s::COLUMN_VALUE,
-            unit: None,
-        },
+    let search = Some("search");
+    let nodes = vec![
+        // 0
+        Widget::Group(vec![1, 2, 3]),
+        Widget::Toolbar(vec![
+            Button {
+                label: s::BUTTON_REFRESH,
+                entry: "refresh",
+            },
+            Button {
+                label: s::BUTTON_SET_UP,
+                entry: "set-up",
+            },
+        ]),
+        item_value(STATUS_BIND),
+        Widget::Tabs(vec![
+            (s::TAB_REGISTRY, 4),
+            (s::TAB_THIS_DESIGN, 5),
+            (s::TAB_SETTINGS, 6),
+        ]),
+        // 4: Registry
+        Widget::Group(vec![7, 8, 9, 10, 11, 12]),
+        // 5: This design
+        Widget::Group(vec![13, 14, 19]),
+        // 6: Settings
+        Widget::Group(vec![15, 16, 17, 18]),
+        // 7
+        Widget::Form(Form {
+            bind: SEARCH_BIND,
+            fields: vec![
+                text_field("query", s::FIELD_SEARCH, search),
+                text_field("type", s::FIELD_TYPE, search),
+                Field {
+                    key: "status",
+                    label: s::FIELD_STATUS,
+                    kind: FieldKind::Choice,
+                    choices: s::STATUS_CHOICES,
+                    on_change: search,
+                },
+                text_field("project", s::FIELD_PROJECT, search),
+            ],
+        }),
+        // 8
+        Widget::Table(Table {
+            bind: RESULTS_BIND,
+            row_id: "id",
+            columns: vec![
+                col("pn", s::COLUMN_NUMBER),
+                col("type", s::COLUMN_TYPE),
+                col("revision", s::COLUMN_REVISION),
+                col("status", s::COLUMN_STATUS),
+                col("description", s::COLUMN_DESCRIPTION),
+            ],
+            select: Select::Single,
+            on_select: Some("select-record"),
+        }),
+        item_value(DETAILS_BIND),
+        table(
+            DECODE_BIND,
+            vec![
+                col("segment", s::COLUMN_SEGMENT),
+                col("text", s::COLUMN_TEXT),
+                col("meaning", s::DETAIL_MEANING),
+            ],
+        ),
+        table(
+            HISTORY_BIND,
+            vec![
+                col("date", s::COLUMN_DATE),
+                col("action", s::COLUMN_ACTION),
+                col("by", s::COLUMN_BY),
+                col("note", s::COLUMN_NOTE),
+            ],
+        ),
+        table(
+            CHAIN_BIND,
+            vec![
+                col("pn", s::COLUMN_NUMBER),
+                col("revision", s::COLUMN_REVISION),
+                col("status", s::COLUMN_STATUS),
+                col("description", s::COLUMN_DESCRIPTION),
+            ],
+        ),
+        // 13
+        Widget::Text(s::DESIGN_HINT),
+        Widget::Toolbar(vec![Button {
+            label: s::BUTTON_CHECK_DESIGN,
+            entry: CHECK_DESIGN_ENTRY,
+        }]),
+        // 15
+        Widget::Form(Form {
+            bind: ME_BIND,
+            fields: vec![text_field(
+                "display_name",
+                s::FIELD_DISPLAY_NAME,
+                Some("set-display-name"),
+            )],
+        }),
+        table(
+            TYPES_BIND,
+            vec![
+                col("name", s::COLUMN_NAME),
+                col("prefix", s::COLUMN_PREFIX),
+                col("scheme", s::COLUMN_SCHEME),
+                col("pattern", s::COLUMN_PATTERN),
+                col("enabled", s::COLUMN_ENABLED),
+            ],
+        ),
+        table(
+            CODES_BIND,
+            vec![
+                col("code", s::COLUMN_CODE),
+                col("description", s::COLUMN_DESCRIPTION),
+                col("status", s::COLUMN_STATUS),
+            ],
+        ),
+        item_value(SHOP_BIND),
+        // 19
+        item_value(DESIGN_BIND),
     ];
     Panel {
         id: s::PANEL_ID,
         title: s::PANEL_TITLE,
         root: 0,
-        nodes: vec![
-            Widget::Group(vec![1, 2]),
-            Widget::Toolbar(vec![
-                Button {
-                    label: s::BUTTON_REFRESH,
-                    entry: "refresh",
-                },
-                Button {
-                    label: s::BUTTON_SET_UP,
-                    entry: "set-up",
-                },
-            ]),
-            Widget::Table(Table {
-                bind: STATUS_BIND,
-                row_id: "id",
-                columns,
-                select: Select::None,
-                on_select: None,
-            }),
-        ],
+        nodes,
+    }
+}
+
+/// Adds `key: value` to a JSON object when `value` is set; the host treats a missing key as none.
+fn put(obj: &mut Value, key: &str, value: Option<&str>) {
+    if let (Some(v), Some(map)) = (value, obj.as_object_mut()) {
+        map.insert(key.into(), json!(v));
     }
 }
 
@@ -104,17 +273,44 @@ fn widget_json(widget: &Widget) -> Value {
         }
         Widget::Toolbar(buttons) => json!({"toolbar": buttons
             .iter()
-            .map(|b| json!({"label": b.label, "icon": null, "entry": b.entry}))
+            .map(|b| json!({"label": b.label, "entry": b.entry}))
             .collect::<Vec<_>>()}),
-        Widget::Table(t) => json!({"table": {
-            "bind": t.bind,
-            "row_id": t.row_id,
-            "columns": t.columns.iter().map(|c| json!({"key": c.key, "label": c.label, "unit": c.unit})).collect::<Vec<_>>(),
-            "select": match t.select { Select::None => "none", Select::Single => "single", Select::Multi => "multi" },
-            "on_select": t.on_select,
-            "on_edit": null,
-        }}),
+        Widget::Table(t) => {
+            let columns: Vec<Value> = t
+                .columns
+                .iter()
+                .map(|c| {
+                    let mut col = json!({"key": c.key, "label": c.label});
+                    put(&mut col, "unit", c.unit);
+                    col
+                })
+                .collect();
+            let select = match t.select {
+                Select::None => "none",
+                Select::Single => "single",
+                Select::Multi => "multi",
+            };
+            let mut table = json!({"bind": t.bind, "row_id": t.row_id, "columns": columns, "select": select});
+            put(&mut table, "on_select", t.on_select);
+            json!({"table": table})
+        }
         Widget::Text(text) => json!({"text": text}),
+        Widget::Form(f) => {
+            let fields: Vec<Value> = f
+                .fields
+                .iter()
+                .map(|x| {
+                    let kind = match x.kind {
+                        FieldKind::Text => "text",
+                        FieldKind::Choice => "choice",
+                    };
+                    let mut field = json!({"key": x.key, "label": x.label, "kind": kind, "choices": x.choices});
+                    put(&mut field, "on_change", x.on_change);
+                    field
+                })
+                .collect();
+            json!({"form": {"bind": f.bind, "fields": fields}})
+        }
     }
 }
 
@@ -129,17 +325,17 @@ pub fn declarations_json() -> Value {
             "zones": ["right", "left"],
             "layout": {"root": p.root, "nodes": p.nodes.iter().map(|w| json!({"widget": widget_json(w)})).collect::<Vec<_>>()},
         }],
-        "workspaces": [],
     })
 }
 
-/// Every entry a panel button or table event calls.
+/// Every entry a panel button, table or form event calls.
 pub fn panel_entries() -> Vec<&'static str> {
     let mut out = Vec::new();
     for widget in panel().nodes {
         match widget {
             Widget::Toolbar(buttons) => out.extend(buttons.iter().map(|b| b.entry)),
             Widget::Table(t) => out.extend(t.on_select),
+            Widget::Form(f) => out.extend(f.fields.iter().filter_map(|x| x.on_change)),
             _ => {}
         }
     }
@@ -162,6 +358,24 @@ mod tests {
                 _ => {}
             }
         }
+    }
+
+    #[test]
+    fn every_node_but_the_root_has_one_parent() {
+        let p = panel();
+        let mut parents = vec![0u32; p.nodes.len()];
+        for w in &p.nodes {
+            let children: Vec<u32> = match w {
+                Widget::Group(c) => c.clone(),
+                Widget::Tabs(t) => t.iter().map(|(_, i)| *i).collect(),
+                _ => continue,
+            };
+            for c in children {
+                parents[c as usize] += 1;
+            }
+        }
+        assert_eq!(parents[0], 0);
+        assert!(parents.iter().skip(1).all(|x| *x == 1), "{parents:?}");
     }
 
     #[test]

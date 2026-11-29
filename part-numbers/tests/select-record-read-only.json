@@ -1,0 +1,24 @@
+{
+  "entry": "select-record",
+  "description": "A record in a registry another install owns can be shown.",
+  "grants": {
+    "folders": [
+      {
+        "name": "registry",
+        "read": true,
+        "write": true,
+        "from": "fixtures/acme-registry"
+      }
+    ]
+  },
+  "params": {
+    "id": "0"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "registry": "read_only"
+      }
+    }
+  }
+}

@@ -184,6 +184,23 @@ fn wit_widget(widget: app_ui::Widget) -> ui::Widget {
             on_edit: None,
         }),
         app_ui::Widget::Text(text) => ui::Widget::Text(text.into()),
+        app_ui::Widget::Form(f) => ui::Widget::Form(ui::FormSpec {
+            bind: f.bind.into(),
+            fields: f
+                .fields
+                .into_iter()
+                .map(|x| ui::Field {
+                    key: x.key.into(),
+                    label: x.label.into(),
+                    kind: match x.kind {
+                        app_ui::FieldKind::Text => ui::FieldKind::Text,
+                        app_ui::FieldKind::Choice => ui::FieldKind::Choice,
+                    },
+                    choices: x.choices.iter().map(|c| (*c).into()).collect(),
+                    on_change: x.on_change.map(Into::into),
+                })
+                .collect(),
+        }),
     }
 }
 

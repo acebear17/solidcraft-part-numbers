@@ -1,0 +1,21 @@
+{
+  "entry": "save-settings",
+  "description": "Shop settings of a registry another install owns cannot change.",
+  "grants": {
+    "folders": [
+      {
+        "name": "registry",
+        "read": true,
+        "write": true,
+        "from": "fixtures/acme-registry"
+      }
+    ]
+  },
+  "params": {
+    "skip_letters": "IOQ"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "another install owns this registry"
+  }
+}

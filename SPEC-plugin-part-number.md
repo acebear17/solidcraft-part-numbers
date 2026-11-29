@@ -262,7 +262,7 @@ SolidCraft plugins currently have no append, no create-if-absent, and writes are
 ### 9.1 Docked panel "Part Numbers"
 Tabs:
 - **Registry**: search, filter by type / status / project, record details, decode view, history, supersede chain.
-- **This design**: number, revision, status of the open design and its components; warnings.
+- **This design**: number, revision, status of the open design; warnings. Its components are not listed yet (§14).
 - **Settings**: schemes, segment editor, code lists, types and prefixes, skip letters, digit count, counter scope, file-name template, display name.
 
 The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains are shown as indented tables.
@@ -271,7 +271,7 @@ The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains
 Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
 
 ### 9.3 Live warnings
-A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, so the **This design** tab runs the check when it is opened and again on its **Refresh** button.
+A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, and the `ui@0.1` tabs widget has no on-open event, so the **This design** tab runs the check from its **Check design** button and shows the number, revision, status and warnings it found. Any other panel update clears that result; press the button again.
 
 ### 9.4 Settings scope (Q41)
 - Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.
@@ -388,3 +388,5 @@ Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
 3. **Unreliable-mount detection (multi-user mode)**: plugins cannot see the filesystem type. Needs either a host-provided capability check in the upstream file-API work, or a manual "this is a shared folder" setting.
 4. **Upstream file API** (`files.create-new`, `files.append`): separate piece of work; blocks multi-user mode only.
 5. ~~**Automated UI testing**~~: the control channel's `plugin.install` (with `dry_run`) and `ui.screenshot` work for this (`skills/testing/SKILL.md`). `solidcraft-cli plugin test` runs manifest cases against the real runtime.
+6. **Components on the This design tab**: the check covers the open design only; listing an assembly's components needs a read command that returns them with their properties.
+7. **Offline mode on the real host**: when the registry folder is gone, the host fails the whole run on the first refused folder read, so the cached copy (§6.6) is shown only by the fake host in tests. Needs the host to return the error to the plugin instead.

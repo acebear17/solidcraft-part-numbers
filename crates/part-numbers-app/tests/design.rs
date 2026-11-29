@@ -157,3 +157,32 @@ fn check_design_works_on_a_read_only_install() {
     host.user.clear();
     assert!(codes(&check(&mut host)).is_empty());
 }
+
+/// The value next to `item` on the This design tab.
+fn design_row<'a>(host: &'a FakeHost, item: &str) -> Vec<&'a str> {
+    (0..)
+        .map_while(|i| host.panel_text(&format!("/design/{i}/item")).map(|t| (i, t)))
+        .filter(|(_, t)| *t == item)
+        .filter_map(|(i, _)| host.panel_text(&format!("/design/{i}/value")))
+        .collect()
+}
+
+#[test]
+fn check_design_shows_its_result_on_the_this_design_tab() {
+    let (mut host, pns) = registry();
+    open_numbered(&mut host, &pns[0], "01");
+    check(&mut host);
+    let pn = pns[0].as_str().unwrap_or_default();
+    assert_eq!(design_row(&host, s::COLUMN_NUMBER), [pn]);
+    assert_eq!(design_row(&host, s::COLUMN_REVISION), ["01"]);
+    assert_eq!(design_row(&host, s::COLUMN_STATUS), [s::STATUS_ACTIVE]);
+    assert_eq!(design_row(&host, s::DESIGN_RESULT), [s::DESIGN_OK]);
+    // The rest of the panel is still filled.
+    assert!(host.panel_text("/status/0/value").is_some());
+
+    open_design(&mut host, json!({"part_number": "NOPE-1"}), json!({}));
+    check(&mut host);
+    assert_eq!(design_row(&host, s::COLUMN_NUMBER), ["NOPE-1"]);
+    assert_eq!(design_row(&host, s::DESIGN_WARNING), [s::check_unknown("NOPE-1")]);
+    assert!(design_row(&host, s::DESIGN_RESULT).is_empty());
+}
