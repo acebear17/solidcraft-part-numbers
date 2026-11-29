@@ -1,9 +1,9 @@
 //! Design entries (Stage 4, §7.1–§7.3): checks between the open design and the registry.
 //!
-//! Reserved entry names: check-design.
+//! Reserved entry names: check-design, fix-from-registry.
 
 use super::panel::{self, Known};
-use super::records::{design_info, text};
+use super::records::{DesignInfo, design_info, plugin_data, text};
 use super::{Effect, EntrySpec};
 use crate::host::{Host, HostError};
 use crate::owner::{self, Access};
@@ -12,14 +12,21 @@ use part_numbers_core::record::{Record, RecordId, Status};
 use part_numbers_core::{METADATA_NAMESPACE, strings as s, supersession};
 use serde_json::{Value, json};
 
-pub const ENTRIES: &[EntrySpec] = &[EntrySpec {
-    name: "check-design",
-    effect: Effect::Read,
-}];
+pub const ENTRIES: &[EntrySpec] = &[
+    EntrySpec {
+        name: "check-design",
+        effect: Effect::Read,
+    },
+    EntrySpec {
+        name: "fix-from-registry",
+        effect: Effect::Edit,
+    },
+];
 
 pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<Value, HostError>> {
     match entry {
         "check-design" => Some(check_design(host, params)),
+        "fix-from-registry" => Some(fix_from_registry(host, params)),
         _ => None,
     }
 }
@@ -302,4 +309,175 @@ fn check_design(host: &mut impl Host, _params: &Value) -> Result<Value, HostErro
         "status": record.map(|r| r.status),
         "warnings": outcome.warnings,
     }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fix from registry (§9.3).
+
+/// What fix-from-registry does to one design or component.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Fix {
+    /// It already matches the registry, or has no number to fix.
+    Keep,
+    /// Write this record's number, revision, description and link.
+    Write(Record),
+    /// Left as it is, with the reason.
+    NotFixable(String),
+}
+
+fn trimmed(value: &Option<String>) -> Option<&str> {
+    value.as_deref().map(str::trim).filter(|t| !t.is_empty())
+}
+
+/// Plans the fix for one item. Its number finds the record; a superseded or obsolete record
+/// gives way to the end of its replacement chain. Only reads.
+pub(super) fn plan_fix<H: Host>(store: &Store<'_, H>, item: &DesignInfo) -> Result<Fix, HostError> {
+    let Some(pn) = &item.pn else {
+        return Ok(Fix::Keep);
+    };
+    let Some(record) = store.find(pn).map_err(|e| store.error(e))? else {
+        return Ok(Fix::NotFixable(s::check_unknown(pn)));
+    };
+    let target = if record.status == Status::Active {
+        record
+    } else {
+        let word = status_word(record.status);
+        let mut replacements: Vec<Record> = supersession::resolve(store, record.id)
+            .map_err(|e| store.error(e))?
+            .into_iter()
+            .filter(|r| r.id != record.id)
+            .collect();
+        match (replacements.pop(), replacements.is_empty()) {
+            (Some(only), true) => only,
+            (Some(_), false) => return Ok(Fix::NotFixable(s::fix_several_replacements(&record.pn, word))),
+            (None, _) => return Ok(Fix::NotFixable(s::fix_no_replacement(&record.pn, word))),
+        }
+    };
+    let same = item.pn.as_deref() == Some(target.pn.as_str())
+        && trimmed(&item.revision) == trimmed(&target.revision)
+        && trimmed(&item.description) == trimmed(&target.description)
+        && item.record_id == Some(target.id);
+    Ok(if same { Fix::Keep } else { Fix::Write(target) })
+}
+
+/// The open design's components with their own values, the first [`MAX_PARTS_CHECKED`] like
+/// the Components tab.
+fn component_infos(host: &mut impl Host) -> Result<Vec<(u64, DesignInfo)>, HostError> {
+    let list = host.command("component.list", &json!({"compact": true}))?;
+    let ids: Vec<u64> = list["components"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| n["id"].as_u64())
+        .filter(|id| *id != 0)
+        .take(MAX_PARTS_CHECKED)
+        .collect();
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        let reply = host.command("component.metadata", &json!({"component": id}))?;
+        let info = DesignInfo {
+            pn: text(&reply["part_number"]),
+            revision: text(&reply["revision"]),
+            description: text(&reply["description"]),
+            record_id: reply["metadata"][METADATA_NAMESPACE]["record_id"].as_u64(),
+        };
+        out.push((id, info));
+    }
+    Ok(out)
+}
+
+/// Edit entry: writes the registry's number, revision and description back into the open
+/// design and its components wherever they differ, as one undoable step, then checks again.
+/// Writes nothing to the registry, but needs an install that may write to it.
+fn fix_from_registry(host: &mut impl Host, _params: &Value) -> Result<Value, HostError> {
+    match owner::access(host)? {
+        Access::NotSetUp => return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
+        Access::ReadOnly { .. } => return Err(HostError::invalid("registry", s::ERROR_OWNED_ELSEWHERE)),
+        Access::Owner | Access::Member { .. } => {}
+    }
+    let design = design_info(host)?.ok_or_else(|| HostError::invalid("design", s::ERROR_NO_DESIGN))?;
+    let components = component_infos(host)?;
+    let mut store = Store::new(host);
+    let mut fixed = Vec::new();
+    let mut not_fixable = Vec::new();
+
+    match plan_fix(&store, &design)? {
+        Fix::Keep => {}
+        Fix::NotFixable(why) => not_fixable.push(why),
+        Fix::Write(record) => {
+            let values = json!({
+                "part_number": record.pn,
+                "revision": record.revision,
+                "description": record.description,
+                (METADATA_NAMESPACE): plugin_data(&record),
+            });
+            store
+                .host()
+                .command("document.metadata.set", &json!({"values": values}))?;
+            fixed.push(record.pn);
+        }
+    }
+    for (component, info) in &components {
+        if store.host().cancelled() {
+            return Err(HostError::Cancelled);
+        }
+        match plan_fix(&store, info)? {
+            Fix::Keep => {}
+            Fix::NotFixable(why) => not_fixable.push(why),
+            Fix::Write(record) => {
+                store.host().command(
+                    "component.metadata.set",
+                    &json!({
+                        "component": component,
+                        "part_number": record.pn,
+                        "description": record.description,
+                        "revision": record.revision,
+                        "values": {(METADATA_NAMESPACE): plugin_data(&record)},
+                    }),
+                )?;
+                fixed.push(record.pn);
+            }
+        }
+    }
+
+    // Reads later in the run see its writes, so this is the check after the fix.
+    let item = design_item(store.host())?.ok_or_else(|| HostError::invalid("design", s::ERROR_NO_DESIGN))?;
+    let outcome = check_item(&store, &item, Subject::Design)?;
+    let summary = s::fix_summary(fixed.len(), &not_fixable);
+    let mut rows = design_rows(&item, Some(&outcome));
+    rows.push((s::DESIGN_FIXED.to_owned(), summary.clone()));
+    panel::render(
+        &mut store,
+        Known {
+            design: Some(rows),
+            ..Known::default()
+        },
+    )?;
+    Ok(json!({"fixed": fixed, "not_fixable": not_fixable, "summary": summary}))
+}
+
+#[cfg(test)]
+mod fix_tests {
+    use super::*;
+    use crate::fake::FakeHost;
+
+    #[test]
+    fn the_summary_names_what_was_not_fixed() {
+        let void = s::fix_no_replacement("PRT-00007", s::STATUS_WORD_VOID);
+        assert_eq!(
+            s::fix_summary(3, &[void]),
+            "Fixed 3 parts. PRT-00007 is void and has no replacement."
+        );
+        assert_eq!(s::fix_summary(1, &[]), "Fixed 1 part.");
+        assert_eq!(s::fix_summary(0, &[]), "Nothing to fix.");
+        let many: Vec<String> = (0..5).map(|i| s::check_unknown(&format!("X-{i}"))).collect();
+        assert!(s::fix_summary(0, &many).ends_with(" 2 more not fixed."));
+    }
+
+    #[test]
+    fn an_item_without_a_number_is_kept() {
+        let mut host = FakeHost::new();
+        let store = Store::new(&mut host);
+        assert_eq!(plan_fix(&store, &DesignInfo::default()), Ok(Fix::Keep));
+    }
 }

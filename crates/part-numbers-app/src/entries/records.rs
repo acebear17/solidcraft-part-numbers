@@ -144,7 +144,7 @@ pub(super) fn design_info(host: &mut impl Host) -> Result<Option<DesignInfo>, Ho
 
 /// The plugin's own data for a record, as written into designs and components (§7.1). The
 /// registry id is left out until shared-folder mode needs one (§6.5).
-fn plugin_data(record: &Record) -> Value {
+pub(super) fn plugin_data(record: &Record) -> Value {
     json!({
         "record_id": record.id,
         "scheme": {"name": record.scheme.name, "version": record.scheme.version},

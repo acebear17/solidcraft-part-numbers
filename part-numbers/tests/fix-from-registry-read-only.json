@@ -1,0 +1,6 @@
+{
+  "entry": "fix-from-registry",
+  "description": "A folder another install owns fixes nothing here.",
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns"}
+}

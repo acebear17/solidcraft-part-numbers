@@ -107,6 +107,7 @@ pub const PARTS_BIND: &str = "/design_parts";
 
 /// What the This-design tab's button runs.
 pub const CHECK_DESIGN_ENTRY: &str = "check-design";
+pub const FIX_FROM_REGISTRY_ENTRY: &str = "fix-from-registry";
 
 fn col(key: &'static str, label: &'static str) -> Column {
     Column { key, label, unit: None }
@@ -180,10 +181,16 @@ pub fn panel() -> Panel {
             (s::TAB_HISTORY, 18),
         ]),
         // 9
-        Widget::Toolbar(vec![Button {
-            label: s::BUTTON_CHECK_DESIGN,
-            entry: CHECK_DESIGN_ENTRY,
-        }]),
+        Widget::Toolbar(vec![
+            Button {
+                label: s::BUTTON_CHECK_DESIGN,
+                entry: CHECK_DESIGN_ENTRY,
+            },
+            Button {
+                label: s::BUTTON_FIX_FROM_REGISTRY,
+                entry: FIX_FROM_REGISTRY_ENTRY,
+            },
+        ]),
         item_value(DESIGN_BIND),
         // 11
         Widget::Form(Form {

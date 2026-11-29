@@ -622,6 +622,21 @@
         }
       },
       {
+        "name": "fix-from-registry",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Fix from registry"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
         "name": "import-csv",
         "effect": "edit",
         "slots": [
@@ -941,6 +956,10 @@
                     {
                       "label": "Check design",
                       "entry": "check-design"
+                    },
+                    {
+                      "label": "Fix from registry",
+                      "entry": "fix-from-registry"
                     }
                   ]
                 }

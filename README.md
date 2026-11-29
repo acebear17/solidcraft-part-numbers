@@ -6,8 +6,8 @@ which numbers supersede which, and keeps the registry as plain JSON files in a f
 It is meant for individuals and small shops; it is not a PDM system and never uses the network.
 
 The design is in [SPEC-plugin-part-number.md](SPEC-plugin-part-number.md); §14 lists what is
-still open. The plugin has a docked **Records** panel for searching and filtering the registry, checking the open design and
-viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
+still open. The plugin has a docked **Records** panel for searching and filtering the registry, checking the open design (and
+fixing it from the registry) and viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
 void them, and to import and export CSV and BOMs.
 
 ### Sharing a registry

@@ -468,3 +468,33 @@ pub fn results_count(n: usize, more: bool) -> String {
         format!("{n} found")
     }
 }
+
+// Fix from registry (§9.3): writes the registry's values back into the design.
+pub const BUTTON_FIX_FROM_REGISTRY: &str = "Fix from registry";
+pub const DESIGN_FIXED: &str = "Fixed";
+/// Numbers named in the fix summary before the rest become a count.
+pub const FIX_MAX_NAMED: usize = 3;
+
+pub fn fix_no_replacement(pn: &str, status: &str) -> String {
+    format!("{pn} is {status} and has no replacement")
+}
+
+pub fn fix_several_replacements(pn: &str, status: &str) -> String {
+    format!("{pn} is {status} and has more than one replacement")
+}
+
+/// "Fixed 3 parts. PRT-00007 is void and has no replacement."
+pub fn fix_summary(fixed: usize, problems: &[String]) -> String {
+    let mut out = match fixed {
+        0 => "Nothing to fix.".to_owned(),
+        1 => "Fixed 1 part.".to_owned(),
+        n => format!("Fixed {n} parts."),
+    };
+    for p in problems.iter().take(FIX_MAX_NAMED) {
+        out.push_str(&format!(" {p}."));
+    }
+    if problems.len() > FIX_MAX_NAMED {
+        out.push_str(&format!(" {} more not fixed.", problems.len() - FIX_MAX_NAMED));
+    }
+    out
+}
