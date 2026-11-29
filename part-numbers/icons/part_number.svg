@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Part number</title>
+  <path d="M23 14L52 14Q56 14 56 18L56 46Q56 50 52 50L23 50Q21 50 19.7 48.4L8.6 34.6Q6.9 32 8.6 29.4L19.7 15.6Q21 14 23 14Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="18" cy="32" r="3.6" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M35 22L32 42M46 22L43 42M29 28L50 28M28 36L49 36" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

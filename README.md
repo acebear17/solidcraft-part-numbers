@@ -13,6 +13,9 @@ Before it assigns a number, it asks if the description looks like a part already
 registry, so the same part does not get two numbers.
 To copy a number, select the record and copy it from the **Number** field on the **Record**
 tab (SolidCraft gives plugins no clipboard, so there is no Copy button).
+The commands sit in three ribbon groups
+(**Part number**, **Registry** and **Import / export**) under **Model > Plugins**, each with
+its own icons in the SolidCraft style (spec §9.2).
 
 ### Sharing a registry
 
@@ -70,6 +73,10 @@ Install Rust with rustup (`rust-toolchain.toml` selects the toolchain and the
 cargo xtask ci        # every check CI runs, ending with dist/part-numbers.zip
 cargo xtask package   # just build the zip
 ```
+
+The zip holds `plugin.json`, `part-numbers.wasm` and the ribbon icons from
+`part-numbers/icons/`. Every icon file must be named in `plugin.json` and the reverse;
+`cargo xtask manifest` checks both.
 
 With `solidcraft-cli` on PATH, `cargo xtask ci` also runs `plugin check` and `plugin test`
 against the real host. Install the zip from `dist/` as above.

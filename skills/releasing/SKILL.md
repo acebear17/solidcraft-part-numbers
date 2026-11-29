@@ -15,7 +15,7 @@ description: Read before bumping the version or publishing a release.
    `version.workspace = true`), in the workspace crates' entries in `Cargo.lock`, and in
    `part-numbers/plugin.json`. It edits the text directly and needs no network.
 4. Runs `cargo xtask ci`. That builds `dist/part-numbers.zip` and reads it back with Python's
-   `zipfile`: exactly `plugin.json` and `part-numbers.wasm` at the top, stored, CRCs intact, and
+   `zipfile`: exactly `plugin.json` and `part-numbers.wasm` at the top, then the `icons/*.svg` files, stored, CRCs intact, and
    the manifest's id, module and new version. It prints the zip's sha256.
 5. Prints the next steps. It never commits, tags, pushes or runs `gh`.
 
