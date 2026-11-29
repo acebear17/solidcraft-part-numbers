@@ -32,6 +32,26 @@ pub const ERROR_MEMBER_NAME: &str = "enter the member's name";
 pub const ERROR_MEMBER_INSTALL_ID: &str = "enter the install ID shown by Show install ID on the member's computer";
 pub const ERROR_SLOT: &str = "enter the member's slot number";
 
+// Members table on the Settings tab (§6.5, §9.1).
+pub const TAB_MEMBERS: &str = "Members";
+pub const BUTTON_RETIRE_MEMBER: &str = "Retire member";
+pub const COLUMN_SLOT: &str = "Slot";
+pub const COLUMN_SHARE: &str = "Share";
+pub const COLUMN_USED: &str = "Used";
+pub const MEMBER_OWNER: &str = "Owner";
+pub const STATUS_WARNING: &str = "Warning";
+pub const ERROR_PICK_MEMBER: &str = "pick a member in the Members table first";
+
+/// "25%": a share or the part of it used.
+pub fn percent(n: u64) -> String {
+    format!("{n}%")
+}
+
+/// The status-table warning for a member close to the end of their share.
+pub fn share_used_warning(name: &str, used: u64) -> String {
+    format!("{name} has used {used}% of their share.")
+}
+
 /// The log line of Show install ID.
 pub fn install_id_line(id: &str) -> String {
     format!("This computer's install ID: {id}")

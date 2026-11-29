@@ -787,6 +787,27 @@
         "input_schema": {
           "type": "object"
         }
+      },
+      {
+        "name": "select-member",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Pick member"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "title": "Slot",
+              "minimum": 1
+            }
+          }
+        }
       }
     ],
     "ribbon_groups": [
@@ -1298,6 +1319,10 @@
                     {
                       "label": "Other",
                       "child": 14
+                    },
+                    {
+                      "label": "Members",
+                      "child": 30
                     }
                   ]
                 }
@@ -1355,17 +1380,51 @@
               },
               {
                 "widget": {
-                  "form": {
-                    "bind": "/selected",
-                    "fields": [
+                  "group": [
+                    31,
+                    32
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Retire member",
+                      "entry": "retire-member"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/members",
+                    "row_id": "id",
+                    "columns": [
                       {
-                        "key": "number",
-                        "label": "  Number",
-                        "kind": "text",
-                        "choices": [],
-                        "on_change": "refresh"
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "slot",
+                        "label": "Slot"
+                      },
+                      {
+                        "key": "share",
+                        "label": "Share"
+                      },
+                      {
+                        "key": "used",
+                        "label": "Used"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Status"
                       }
-                    ]
+                    ],
+                    "select": "single",
+                    "on_select": "select-member"
                   }
                 }
               }

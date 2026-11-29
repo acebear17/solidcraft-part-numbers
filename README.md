@@ -21,7 +21,9 @@ more people issue numbers, the owner runs **Share registry**, and each new membe
 install ID** and sends the ID to the owner, who runs **Add member**. Each member writes only
 its own files under `slots/` and issues numbers from its own fixed share of every range, so two
 computers never write the same file and no number is issued twice. **Retire member** stops a
-member for good; its share is never reused. See spec §6.5.
+member for good; its share is never reused. The **Members** tab in Settings lists everyone with
+how much of their share they have used, warns when a member passes 80%, and retires the picked
+member. See spec §6.5.
 
 ## Install
 

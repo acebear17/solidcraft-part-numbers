@@ -103,6 +103,11 @@ pub const ME_BIND: &str = "/me";
 pub const TYPES_BIND: &str = "/types";
 pub const CODES_BIND: &str = "/codes";
 pub const SHOP_BIND: &str = "/shop";
+/// Settings tab, shared registry (§6.5): one row per slot, the owner first. Picking a row runs
+/// `select-member`; Retire member retires the picked one.
+pub const MEMBERS_BIND: &str = "/members";
+pub const SELECT_MEMBER_ENTRY: &str = "select-member";
+pub const RETIRE_MEMBER_ENTRY: &str = "retire-member";
 
 /// This design tab: what the last check found, one row per item (§7.1).
 pub const DESIGN_BIND: &str = "/design";
@@ -278,7 +283,12 @@ pub fn panel() -> Panel {
             ],
         ),
         // 26: Settings sub-tabs, so no page runs past the panel's bottom edge.
-        Widget::Tabs(vec![(s::TAB_TYPES, 12), (s::TAB_CODES, 13), (s::TAB_OTHER, 14)]),
+        Widget::Tabs(vec![
+            (s::TAB_TYPES, 12),
+            (s::TAB_CODES, 13),
+            (s::TAB_OTHER, 14),
+            (s::TAB_MEMBERS, 31),
+        ]),
         // 27: This design sub-tabs
         Widget::Tabs(vec![(s::TAB_DESIGN, 10), (s::TAB_COMPONENTS, 28)]),
         table(
@@ -299,6 +309,25 @@ pub fn panel() -> Panel {
         Widget::Form(Form {
             bind: NUMBER_BIND,
             fields: vec![text_field("number", s::FIELD_NUMBER, Some("refresh"))],
+        }),
+        // 31: Settings > Members
+        Widget::Group(vec![32, 33]),
+        Widget::Toolbar(vec![Button {
+            label: s::BUTTON_RETIRE_MEMBER,
+            entry: RETIRE_MEMBER_ENTRY,
+        }]),
+        Widget::Table(Table {
+            bind: MEMBERS_BIND,
+            row_id: "id",
+            columns: vec![
+                col("name", s::COLUMN_NAME),
+                col("slot", s::COLUMN_SLOT),
+                col("share", s::COLUMN_SHARE),
+                col("used", s::COLUMN_USED),
+                col("status", s::COLUMN_STATUS),
+            ],
+            select: Select::Single,
+            on_select: Some(SELECT_MEMBER_ENTRY),
         }),
     ];
     Panel {
@@ -462,6 +491,33 @@ mod tests {
         // An editable field, since the host draws read-only ones disabled and unselectable.
         assert_eq!(form.map(|f| f.bind), Some(NUMBER_BIND));
         assert_eq!(form.map(|f| f.fields[0].on_change), Some(Some("refresh")));
+    }
+
+    #[test]
+    fn members_tab_has_the_table_and_retire_button() {
+        let p = panel();
+        let members = match &p.nodes[26] {
+            Widget::Tabs(t) => t.iter().find(|(l, _)| *l == s::TAB_MEMBERS).map(|(_, i)| *i),
+            _ => None,
+        };
+        let Some(members) = members else {
+            panic!("no Members tab");
+        };
+        assert_eq!(buttons(&p, members), vec![RETIRE_MEMBER_ENTRY]);
+        let Widget::Group(children) = &p.nodes[members as usize] else {
+            panic!("Members tab is not a group");
+        };
+        let table = children.iter().find_map(|i| match &p.nodes[*i as usize] {
+            Widget::Table(t) if t.bind == MEMBERS_BIND => Some(t),
+            _ => None,
+        });
+        let Some(table) = table else {
+            panic!("no members table");
+        };
+        let keys: Vec<_> = table.columns.iter().map(|c| c.key).collect();
+        assert_eq!(keys, ["name", "slot", "share", "used", "status"]);
+        assert_eq!(table.select, Select::Single);
+        assert_eq!(table.on_select, Some(SELECT_MEMBER_ENTRY));
     }
 
     #[test]

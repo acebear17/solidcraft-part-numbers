@@ -207,6 +207,17 @@ impl<'h, H: Host> Store<'h, H> {
         self.write(&reg::slot_path(self.slot, COUNTERS_FILE), &bytes)
     }
 
+    /// Any slot's `counters.json`: this store's own as changed in this run, another's as saved.
+    pub fn slot_counters(&mut self, slot: u64) -> Result<CountersFile, Error> {
+        if slot == self.slot {
+            return self.counters().map(|c| c.clone());
+        }
+        match self.read(&reg::slot_path(slot, COUNTERS_FILE))? {
+            Some(bytes) => reg::decode_counters(&bytes),
+            None => Ok(CountersFile::new()),
+        }
+    }
+
     /// Every shard file that can exist, over every slot, in order.
     pub fn shard_numbers(&mut self) -> Result<Vec<u64>, Error> {
         let mut out = Vec::new();

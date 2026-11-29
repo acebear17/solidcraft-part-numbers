@@ -315,3 +315,144 @@ fn members_fix_their_designs_without_writing_the_folder() {
     assert_eq!(metadata["description"], "ACME bracket");
     assert_eq!(shop.host.files, files);
 }
+
+/// One column of a panel table, top row first.
+fn column(host: &FakeHost, bind: &str, column: &str) -> Vec<String> {
+    (0..)
+        .map_while(|i| host.panel_text(&format!("{bind}/{i}/{column}")).map(str::to_owned))
+        .collect()
+}
+
+/// The value next to `item` in the status table.
+fn status<'a>(host: &'a FakeHost, item: &str) -> Option<&'a str> {
+    (0..)
+        .map_while(|i| host.panel_text(&format!("/status/{i}/item")).map(|t| (i, t)))
+        .find(|(_, t)| *t == item)
+        .and_then(|(i, _)| host.panel_text(&format!("/status/{i}/value")))
+}
+
+fn pick(row: &str) -> Value {
+    json!({"panel": "part-numbers", "event": "select", "path": "/members", "row": row})
+}
+
+fn press() -> Value {
+    json!({"panel": "part-numbers", "event": "press", "path": "retire-member", "row": null})
+}
+
+fn retired(shop: &Shop, member: usize) -> bool {
+    let config = shop.host.file_json("config.json").unwrap_or_default();
+    config["shared"]["members"][member]["retired"] == true
+}
+
+#[test]
+fn members_table_lists_the_owner_first() {
+    let mut shop = shop();
+    ok(shop.run(OWNER, "refresh", json!({})));
+    let host = &shop.host;
+    assert_eq!(
+        column(host, "/members", "name"),
+        ["\u{2003} Owner", "\u{2003} ACME bench", "\u{2003} ACME lab"]
+    );
+    assert_eq!(column(host, "/members", "slot"), ["0", "1", "2"]);
+    assert_eq!(column(host, "/members", "share"), ["50%", "10%", "10%"]);
+    assert_eq!(column(host, "/members", "used"), ["0%", "0%", "0%"]);
+    assert_eq!(column(host, "/members", "status"), [s::STATUS_ACTIVE; 3]);
+    assert_eq!(status(host, s::STATUS_WARNING), None);
+}
+
+#[test]
+fn members_table_is_empty_until_the_registry_is_shared() {
+    let mut shop = Shop::new();
+    ok(shop.run(OWNER, "set-up", json!({"display_name": "ACME office"})));
+    ok(shop.run(OWNER, "refresh", json!({})));
+    assert!(column(&shop.host, "/members", "name").is_empty());
+    let err = shop.run(OWNER, "select-member", pick("1")).unwrap_err();
+    assert_eq!(message(err), Error::NotShared.to_string());
+}
+
+#[test]
+fn a_member_past_80_percent_of_their_share_is_warned() {
+    let mut shop = shop();
+    ok(shop.assign(BENCH, json!({})));
+    // 8,499 of the bench's 10,000 running numbers are gone.
+    let mut counters = shop.host.file_json("slots/1/counters.json").unwrap();
+    for last in counters["counters"].as_object_mut().unwrap().values_mut() {
+        *last = json!(58498);
+    }
+    shop.host
+        .files
+        .insert("slots/1/counters.json".into(), serde_json::to_vec(&counters).unwrap());
+    ok(shop.run(OWNER, "refresh", json!({})));
+    assert_eq!(column(&shop.host, "/members", "used"), ["0%", "84%", "0%"]);
+    // The figure counts the number the bench has just assigned.
+    assert_eq!(ok(shop.assign(BENCH, json!({})))["pn"], "PRT-58499");
+    ok(shop.run(BENCH, "refresh", json!({})));
+    assert_eq!(column(&shop.host, "/members", "used"), ["0%", "85%", "0%"]);
+    ok(shop.run(OWNER, "refresh", json!({})));
+    assert_eq!(column(&shop.host, "/members", "used"), ["0%", "85%", "0%"]);
+    assert_eq!(
+        status(&shop.host, s::STATUS_WARNING),
+        Some("ACME bench has used 85% of their share.")
+    );
+    // A retired member is not warned.
+    ok(shop.run(OWNER, "retire-member", json!({"slot": 1, "confirm": true})));
+    assert_eq!(status(&shop.host, s::STATUS_WARNING), None);
+}
+
+#[test]
+fn picking_a_row_and_pressing_retire_member_retires_it() {
+    let mut shop = shop();
+    let err = shop.run(OWNER, "retire-member", press()).unwrap_err();
+    assert_eq!(message(err), s::ERROR_PICK_MEMBER);
+    ok(shop.run(OWNER, "select-member", pick("2")));
+    assert_eq!(
+        column(&shop.host, "/members", "name")[2],
+        s::filter_option(true, "ACME lab")
+    );
+    ok(shop.run(OWNER, "retire-member", press()));
+    assert!(retired(&shop, 1));
+    assert!(!retired(&shop, 0));
+    assert_eq!(
+        column(&shop.host, "/members", "status"),
+        [s::STATUS_ACTIVE, s::STATUS_ACTIVE, s::STATUS_RETIRED]
+    );
+    // The retired row is no longer picked, so a second press retires nothing.
+    assert_eq!(column(&shop.host, "/members", "name")[2], "\u{2003} ACME lab");
+    let err = shop.run(OWNER, "retire-member", press()).unwrap_err();
+    assert_eq!(message(err), s::ERROR_PICK_MEMBER);
+    assert!(!retired(&shop, 0));
+}
+
+#[test]
+fn picking_the_owner_a_retired_row_or_the_picked_row_again_clears_the_pick() {
+    let mut shop = shop();
+    ok(shop.run(OWNER, "select-member", pick("1")));
+    ok(shop.run(OWNER, "select-member", pick("1")));
+    assert!(shop.run(OWNER, "retire-member", press()).is_err());
+    ok(shop.run(OWNER, "select-member", pick("1")));
+    ok(shop.run(OWNER, "select-member", pick("0")));
+    assert!(shop.run(OWNER, "retire-member", press()).is_err());
+    assert!(!retired(&shop, 0));
+    // Asked for by slot, a slot that is not an active member is refused.
+    let err = shop.run(OWNER, "select-member", json!({"slot": 9})).unwrap_err();
+    assert_eq!(message(err), Error::UnknownMember(9).to_string());
+    ok(shop.run(OWNER, "select-member", json!({"slot": 1})));
+    ok(shop.run(OWNER, "retire-member", press()));
+    assert!(retired(&shop, 0));
+}
+
+#[test]
+fn only_the_owner_retires_and_outside_the_panel_it_needs_confirm() {
+    let mut shop = shop();
+    ok(shop.run(BENCH, "select-member", pick("2")));
+    let err = shop.run(BENCH, "retire-member", press()).unwrap_err();
+    assert_eq!(message(err), s::ERROR_OWNER_ONLY);
+    assert!(!retired(&shop, 1));
+    // From the menu or a model, the pick is not enough: the slot and confirm are still needed.
+    ok(shop.run(OWNER, "select-member", pick("2")));
+    let err = shop.run(OWNER, "retire-member", json!({"slot": 2})).unwrap_err();
+    assert_eq!(message(err), s::ERROR_CONFIRM_RETIRE);
+    let err = shop.run(OWNER, "retire-member", json!({})).unwrap_err();
+    assert_eq!(message(err), s::ERROR_SLOT);
+    assert!(!retired(&shop, 1));
+}

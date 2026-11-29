@@ -15,7 +15,7 @@ use crate::store::Store;
 use crate::ui;
 use part_numbers_core::codes::{self, Code, CodeStatus};
 use part_numbers_core::record::{Action, Record, RecordId, Status};
-use part_numbers_core::registry::{CachedRow, Config};
+use part_numbers_core::registry::{self, CachedRow, Config, Member};
 use part_numbers_core::scheme::{CounterScope, FieldKind, Scheme, Segment};
 use part_numbers_core::strings as s;
 use part_numbers_core::time;
@@ -70,6 +70,8 @@ pub struct View {
     pub status: String,
     pub project: String,
     pub selected: Option<RecordId>,
+    /// The member slot picked in the Members table, for Retire member.
+    pub member: Option<u64>,
 }
 
 /// What the calling entry already knows, so the panel does not read back a value it has just
@@ -93,6 +95,8 @@ pub struct Shown {
     pub selected: Option<Record>,
     /// The type filter's display name, when the filter names a type key.
     pub type_name: Option<String>,
+    /// Status-table warnings for members close to the end of their share.
+    pub warnings: Vec<String>,
 }
 
 /// True when an error means the registry folder cannot be reached, not that a file in it is bad.
@@ -333,6 +337,9 @@ pub fn render<H: Host>(store: &mut Store<'_, H>, known: Known) -> Result<Shown, 
     if let Some(text) = &count_text {
         rows.push((s::STATUS_RESULTS, text.as_str()));
     }
+    for warning in &shown.warnings {
+        rows.push((s::STATUS_WARNING, warning.as_str()));
+    }
     cells.item_values(ui::STATUS_BIND, &rows);
     let registry = matches!(state, State::Owner | State::ReadOnly | State::Member);
     let design = match known.design {
@@ -457,6 +464,7 @@ fn registry_view<H: Host>(
         }
     }
     settings_tables(&config, cells);
+    members_table(store, &config, view, cells, shown);
     Ok((found.len(), more))
 }
 
@@ -685,6 +693,63 @@ fn settings_tables(config: &Config, cells: &mut Cells) {
         ui::SHOP_BIND,
         &[(s::SHOP_SKIP_LETTERS, skip), (s::SHOP_TEMPLATE, template)],
     );
+}
+
+/// Above this part of a share used, the status table warns.
+pub const SHARE_WARNING_PERCENT: u64 = 80;
+
+/// The active member in `slot`, when the registry is shared.
+pub fn active_member(config: &Config, slot: u64) -> Option<&Member> {
+    config
+        .shared
+        .as_ref()?
+        .members
+        .iter()
+        .find(|m| m.slot == slot && !m.retired)
+}
+
+/// The Members table of a shared registry, the owner first, and a warning for each active
+/// slot past [`SHARE_WARNING_PERCENT`] of its share. Empty when the registry is not shared.
+fn members_table<H: Host>(
+    store: &mut Store<'_, H>,
+    config: &Config,
+    view: &View,
+    cells: &mut Cells,
+    shown: &mut Shown,
+) {
+    let Some(shared) = &config.shared else {
+        return;
+    };
+    let owner = (0, s::MEMBER_OWNER, shared.owner_block(), false);
+    let members = shared
+        .members
+        .iter()
+        .map(|m| (m.slot, m.name.as_str(), m.block(), m.retired));
+    let picked = view.member.filter(|&slot| active_member(config, slot).is_some());
+    for (i, (slot, name, block, retired)) in std::iter::once(owner).chain(members).enumerate() {
+        // A slot whose counters cannot be read shows no figure rather than hiding the table.
+        let used = store
+            .slot_counters(slot)
+            .map_err(|e| store.error(e))
+            .ok()
+            .map(|counters| registry::share_used(block, &counters, &config.book));
+        if let Some(used) = used.filter(|&u| !retired && u > SHARE_WARNING_PERCENT) {
+            shown.warnings.push(s::share_used_warning(name, used));
+        }
+        let status = if retired { s::STATUS_RETIRED } else { s::STATUS_ACTIVE };
+        cells.row(
+            ui::MEMBERS_BIND,
+            i,
+            slot.to_string(),
+            &[
+                ("name", &s::filter_option(picked == Some(slot), name)),
+                ("slot", &slot.to_string()),
+                ("share", &s::percent((block.end - block.first) / 10)),
+                ("used", &used.map(s::percent).unwrap_or_default()),
+                ("status", status),
+            ],
+        );
+    }
 }
 
 fn code_rows(path: &str, codes: &[Code], depth: usize, i: &mut usize, cells: &mut Cells) {

@@ -1,0 +1,7 @@
+{
+  "entry": "select-member",
+  "description": "A member can be picked only in a shared registry.",
+  "params": {"slot": 1},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/acme-registry"}]},
+  "expect": {"error": "invalid_input", "message": "share the registry first"}
+}
