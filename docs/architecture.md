@@ -57,7 +57,7 @@ run succeeds). Their shapes, size limits and migrations are in `part-numbers-cor
 | §6.3 Registry layout, §6.4 owner.json | `part-numbers-core/src/registry.rs`; `part-numbers-app/src/store.rs`, `owner.rs` |
 | §7 Integration | `part-numbers-app/src/entries/` (`records.rs`, `design.rs`), `plugin.json` `runtime.commands` (stage 4) |
 | §8 Identity and time | `part-numbers-app/src/owner.rs`, `Host::now_ms` |
-| §9 User interface | `part-numbers-app/src/ui.rs`, `entries/panel.rs`, `entries/settings.rs`, `part-numbers-core/src/strings.rs` (stage 5) |
+| §9 User interface | `part-numbers-app/src/ui.rs`, `entries/panel.rs`, `entries/settings.rs`, `entries/check.rs` with `part-numbers-core/src/check.rs`, `part-numbers-core/src/strings.rs` (stage 5) |
 | §10 Import and export | `part-numbers-app/src/entries/csv.rs` (stage 6) |
 | §11 Manifest | `part-numbers/plugin.json`, checked by `xtask/src/main.rs` |
 | §12 Repository | `AGENTS.md`, `skills/`, `xtask/`, `.github/` |

@@ -19,6 +19,10 @@ its own files under `slots/` and issues numbers from its own fixed share of ever
 computers never write the same file and no number is issued twice. **Retire member** stops a
 member for good; its share is never reused. See spec §6.5.
 
+**Check registry** on the Settings tab reads every file in the registry, changes nothing, and
+lists damaged files, repeated numbers, counters that fell behind and broken replacement links or
+index entries. Any computer can run it, including read-only ones. See spec §9.2.
+
 ## Install
 
 You need SolidCraft 0.51.2 or later, on the desktop (plugins do not run in the web build).
