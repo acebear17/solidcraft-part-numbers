@@ -93,6 +93,10 @@ pub const DETAILS_BIND: &str = "/details";
 pub const DECODE_BIND: &str = "/decode";
 pub const HISTORY_BIND: &str = "/history";
 pub const CHAIN_BIND: &str = "/chain";
+/// Record tab: the selected record's number in a text field, so it can be selected and copied
+/// (the host has no clipboard call for plugins). A read-only field is drawn disabled and cannot
+/// be selected, so the field runs `refresh`, which puts the number back.
+pub const NUMBER_BIND: &str = "/selected";
 /// Settings tab: the personal form, then the shop settings as read-only tables. Each type row
 /// shows the latest version of its scheme and that version's pattern.
 pub const ME_BIND: &str = "/me";
@@ -230,7 +234,7 @@ pub fn panel() -> Panel {
         // 16: Filter
         Widget::Group(vec![19, 20, 21]),
         // 17: Record
-        Widget::Group(vec![22, 23]),
+        Widget::Group(vec![30, 22, 23]),
         // 18: History
         Widget::Group(vec![24, 25]),
         // 19
@@ -284,6 +288,11 @@ pub fn panel() -> Panel {
             label: s::BUTTON_SET_UP,
             entry: "set-up",
         }]),
+        // 30: the selected number, to copy by hand
+        Widget::Form(Form {
+            bind: NUMBER_BIND,
+            fields: vec![text_field("number", s::FIELD_NUMBER, Some("refresh"))],
+        }),
     ];
     Panel {
         id: s::PANEL_ID,
@@ -430,6 +439,22 @@ mod tests {
             _ => None,
         };
         assert_eq!(settings.map(|i| buttons(&p, i)), Some(vec!["set-up"]));
+    }
+
+    #[test]
+    fn the_record_tab_opens_with_an_editable_number_field() {
+        let p = panel();
+        let first = match &p.nodes[17] {
+            Widget::Group(c) => c.first().copied(),
+            _ => None,
+        };
+        let form = first.and_then(|i| match &p.nodes[i as usize] {
+            Widget::Form(f) => Some(f),
+            _ => None,
+        });
+        // An editable field, since the host draws read-only ones disabled and unselectable.
+        assert_eq!(form.map(|f| f.bind), Some(NUMBER_BIND));
+        assert_eq!(form.map(|f| f.fields[0].on_change), Some(Some("refresh")));
     }
 
     #[test]

@@ -297,6 +297,18 @@ pub fn render<H: Host>(store: &mut Store<'_, H>, known: Known) -> Result<Shown, 
         Err(e) if unreachable(&e) => offline_view(store, &view, &mut cells),
         Err(e) => return Err(e),
     };
+    // The selected number, written on every render so a cleared selection empties the field.
+    let number = match (&shown.selected, view.selected) {
+        (Some(r), _) => r.pn.clone(),
+        (None, Some(id)) if state == State::Offline => store
+            .cached_rows()
+            .into_iter()
+            .find(|r| r.id == id)
+            .map(|r| r.pn)
+            .unwrap_or_default(),
+        _ => String::new(),
+    };
+    cells.text(format!("{}/number", ui::NUMBER_BIND), number);
 
     let count_text = count.map(|(n, more)| s::results_count(n, more));
     let mut rows = vec![

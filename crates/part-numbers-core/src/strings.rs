@@ -352,6 +352,7 @@ pub const FIELD_TYPE: &str = "Type";
 pub const FIELD_STATUS: &str = "Status";
 pub const FIELD_PROJECT: &str = "Project";
 pub const FIELD_DISPLAY_NAME: &str = "\u{2003}\u{2003}Your name";
+pub const FIELD_NUMBER: &str = "\u{2003}\u{2003}Number";
 
 pub const COLUMN_NUMBER: &str = "Number";
 pub const COLUMN_TYPE: &str = "Type";

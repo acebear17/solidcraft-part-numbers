@@ -1107,6 +1107,7 @@
               {
                 "widget": {
                   "group": [
+                    30,
                     22,
                     23
                   ]
@@ -1331,6 +1332,22 @@
                       "entry": "set-up"
                     }
                   ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/selected",
+                    "fields": [
+                      {
+                        "key": "number",
+                        "label": "  Number",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": "refresh"
+                      }
+                    ]
+                  }
                 }
               }
             ]

@@ -11,6 +11,8 @@ viewing shop settings, and commands to assign numbers, revise, release, supersed
 void them, and to import and export CSV and BOMs.
 Before it assigns a number, it asks if the description looks like a part already in the
 registry, so the same part does not get two numbers.
+To copy a number, select the record and copy it from the **Number** field on the **Record**
+tab (SolidCraft gives plugins no clipboard, so there is no Copy button).
 
 ### Sharing a registry
 
