@@ -326,6 +326,31 @@ pub fn check_owner_share(owner_end: u64, counters: &CountersFile, book: &SchemeB
     Ok(())
 }
 
+/// How much of `block` a slot has used, in whole percent (0 to 100, rounded down): the fullest of
+/// its id range and each counter's share of running numbers. A counter whose scheme no longer
+/// exists, or whose share holds no numbers at all, is skipped.
+pub fn share_used(block: Block, counters: &CountersFile, book: &SchemeBook) -> u64 {
+    let percent = |used: u64, span: u64| -> u64 {
+        if span == 0 {
+            return 0;
+        }
+        let p = u128::from(used.min(span)) * 100 / u128::from(span);
+        u64::try_from(p).unwrap_or(100)
+    };
+    let (low, high) = id_range(block);
+    let mut most = percent(counters.next_id.saturating_sub(low), high.saturating_sub(low));
+    for (key, &last) in &counters.counters.0 {
+        let name = key.split('/').next().unwrap_or_default();
+        let Some(digits) = book.latest(name).ok().and_then(|s| s.seq_digits()) else {
+            continue;
+        };
+        let (low, high) = block.seq_range(digits);
+        let used = if last >= low { last - low + 1 } else { 0 };
+        most = most.max(percent(used, high.saturating_sub(low)));
+    }
+    most
+}
+
 impl Config {
     /// A new registry's settings: the shipped presets, the default types, default revision rules.
     pub fn new() -> Self {
@@ -1042,6 +1067,31 @@ mod tests {
         let mut counters = CountersFile::new();
         counters.counters.observe("Gone", 99_999);
         check_owner_share(500, &counters, &book).unwrap();
+    }
+
+    #[test]
+    fn share_used_is_the_fullest_range() {
+        let book = SchemeBook::presets();
+        let half = Block { first: 500, end: 1000 };
+        let mut counters = CountersFile::new();
+        assert_eq!(share_used(half, &counters, &book), 0);
+        // Ids: 500_000..1_000_000, a quarter used.
+        counters.next_id = 625_000;
+        assert_eq!(share_used(half, &counters, &book), 25);
+        // Simple (5 digits): 50_000..100_000; 45_000 numbers used is 90%.
+        counters.counters.observe("Simple", 94_999);
+        assert_eq!(share_used(half, &counters, &book), 90);
+        // A number below the share counts nothing; past it, the share is full.
+        let mut below = CountersFile::new();
+        below.counters.observe("Simple", 10);
+        assert_eq!(share_used(half, &below, &book), 0);
+        below.counters.observe("Simple", 200_000);
+        assert_eq!(share_used(half, &below, &book), 100);
+        // A gone scheme and an empty share are skipped.
+        let mut gone = CountersFile::new();
+        gone.counters.observe("Gone", 99_999);
+        assert_eq!(share_used(half, &gone, &book), 0);
+        assert_eq!(share_used(Block { first: 3, end: 3 }, &counters, &book), 0);
     }
 
     #[test]
