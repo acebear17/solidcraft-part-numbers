@@ -1,0 +1,7 @@
+{
+  "entry": "check-registry",
+  "description": "A registry whose records do not fit one run gets a partial report that says so.",
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/too-large-registry"}]},
+  "params": {},
+  "expect": {"reply": {"result": {"ok": false, "problems": ["Registry too large to check at once; some files were not read."]}}}
+}
