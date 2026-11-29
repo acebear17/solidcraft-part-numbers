@@ -1362,7 +1362,7 @@
                     },
                     {
                       "label": "Members",
-                      "child": 30
+                      "child": 31
                     }
                   ]
                 }
@@ -1424,9 +1424,25 @@
               },
               {
                 "widget": {
+                  "form": {
+                    "bind": "/selected",
+                    "fields": [
+                      {
+                        "key": "number",
+                        "label": "  Number",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": "refresh"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
                   "group": [
-                    31,
-                    32
+                    32,
+                    33
                   ]
                 }
               },
