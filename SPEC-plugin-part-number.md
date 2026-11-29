@@ -271,7 +271,7 @@ The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains
 Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
 
 ### 9.3 Live warnings
-A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, and the `ui@0.1` tabs widget has no on-open event, so every panel update checks the open design and its components again (`document.inspect`, `component.list`, `component.metadata`, all read-only). The **Check design** button runs the same check on demand. Registry lookups need the registry folder; without it the tab shows only what the design itself holds.
+The tab flags a missing number, a superseded or obsolete part in use, and a number that is not in the registry. The plugin declares no listener: a listener cannot update the panel, and the `ui@0.1` tabs widget has no on-open event, so every panel update checks the open design and its components again (`document.inspect`, `component.list`, `component.metadata`, all read-only). The **Check design** button runs the same check on demand. Registry lookups need the registry folder; without it the tab shows only what the design itself holds.
 
 ### 9.4 Settings scope (Q41)
 - Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.
@@ -300,13 +300,12 @@ Decisions (Stage 6):
 | Field | Value |
 |---|---|
 | `id` | `part-numbers` |
-| `capabilities` | `commands@0.2`, `ui@0.1`, `user-storage@0.1`, `dialog@0.1`, `forms@0.1`, `design@0.1` (needed for `design-state.get-token`, used in the install ID, and for listeners) |
+| `capabilities` | `commands@0.2`, `ui@0.1`, `user-storage@0.1`, `dialog@0.1`, `forms@0.1`, `design@0.1` (needed for `design-state.get-token`, used in the install ID) |
 | `optional_capabilities` | `host@0.1` (only used to detect future file operations, §6.5) |
 | `permissions.files` | `registry`: read + write |
 | `permissions.clock` | required |
 | `permissions.command_groups` | `file` (Save As) |
 | `runtime.commands` | `document.inspect`, `component.list`, `component.metadata`, `document.metadata.set`, `component.metadata.set`, `assembly.bom`, `drawing.sheet.set`, `drawing.revision.add`, `file.save_as` |
-| `listeners` | `design.changed` (read-only entry) |
 | Long operations | Import, export and bulk assign declared as `job: true` |
 | `updates` | `{"github": "acebear17/solidcraft-part-numbers"}` |
 | `min_host_version` | `0.51.2`, the release the WIT in `crates/plugin/wit/` was copied from and the plugin is tested against (Q59). |

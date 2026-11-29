@@ -34,7 +34,7 @@ place.
 
 The plugin also uses these capabilities: `commands`, `ui`, `user-storage` (your per-user
 settings), `forms` and `dialog` (set-up and assignment dialogs) and `design` (identifies
-the open design and follows its changes). `host` is optional and only used to
+the open design). `host` is optional and only used to
 detect host features.
 
 There is no network access: SolidCraft refuses it for plugins, and the build rejects network
