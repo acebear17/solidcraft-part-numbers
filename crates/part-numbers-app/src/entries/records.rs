@@ -14,7 +14,7 @@ use part_numbers_core::record::{
 use part_numbers_core::registry::{Config, Placement};
 use part_numbers_core::revision::{self, Revision};
 use part_numbers_core::scheme::{Built, Inputs};
-use part_numbers_core::supersession;
+use part_numbers_core::{similar, supersession};
 use part_numbers_core::{Error, METADATA_NAMESPACE, strings as s, time};
 use serde_json::{Map, Value, json};
 
@@ -339,6 +339,24 @@ fn issue<H: Host>(
     Ok(record)
 }
 
+/// The most likely duplicates the Assign all refusal names before "N more".
+const SIMILAR_LIST_MAX: usize = 5;
+
+/// Whether the user ticked Assign anyway, so a likely duplicate is assigned without asking.
+fn confirmed(params: &Value) -> bool {
+    params["confirm"].as_bool() == Some(true)
+}
+
+/// Every record in the registry, over every slot, to look for likely duplicates (§7.2).
+fn all_records<H: Host>(store: &mut Store<'_, H>) -> Result<Vec<Record>, HostError> {
+    let shards = store.shard_numbers().map_err(|e| store.error(e))?;
+    let mut records = Vec::new();
+    for shard in shards {
+        records.extend(store.shard(shard).map_err(|e| store.error(e))?);
+    }
+    Ok(records)
+}
+
 /// The file name Save As uses (§7.2): the template filled in, made safe for any file system.
 pub fn save_as_name(template: &str, record: &Record) -> Result<String, HostError> {
     let filled = template
@@ -382,6 +400,15 @@ fn assign(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
     let config = config(&mut store)?;
     let request = Request::from_params(&config, params, stamp.at_ms)?;
     let description = param_text(params, "description").or(info.description);
+    if !confirmed(params)
+        && let Some(wanted) = &description
+    {
+        let records = all_records(&mut store)?;
+        if let Some(like) = similar::find(wanted, &request.rtype.key, &records) {
+            let text = s::similar_record(&like.pn, like.description.as_deref().unwrap_or_default());
+            return Err(HostError::invalid("confirm", text));
+        }
+    }
     let record = issue(&mut store, &config, &request, description, &stamp)?;
     save(&mut store, std::slice::from_ref(&record))?;
     store.save_counters().map_err(|e| store.error(e))?;
@@ -446,6 +473,27 @@ fn assign_all(host: &mut impl Host, params: &Value) -> Result<Value, HostError> 
     let mut store = Store::for_slot(host, slot);
     let config = config(&mut store)?;
     let request = Request::from_params(&config, &params, stamp.at_ms)?;
+    if !confirmed(&params) {
+        // One refusal lists every component that looks like a record already in the registry.
+        let existing = all_records(&mut store)?;
+        let mut asked = BTreeSet::new();
+        let mut hits = Vec::new();
+        for wanted in todo.iter().filter_map(|(_, d)| d.as_deref()) {
+            if asked.insert(wanted)
+                && let Some(like) = similar::find(wanted, &request.rtype.key, &existing)
+            {
+                hits.push(s::similar_component(wanted, &like.pn));
+            }
+        }
+        if !hits.is_empty() {
+            let more = hits.len().saturating_sub(SIMILAR_LIST_MAX);
+            hits.truncate(SIMILAR_LIST_MAX);
+            if more > 0 {
+                hits.push(s::parts_more(more));
+            }
+            return Err(HostError::invalid("confirm", s::similar_components(&hits.join(", "))));
+        }
+    }
     let mut records = Vec::with_capacity(todo.len());
     for (_, description) in &todo {
         records.push(issue(&mut store, &config, &request, description.clone(), &stamp)?);

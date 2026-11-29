@@ -11,6 +11,7 @@ pub mod record;
 pub mod registry;
 pub mod revision;
 pub mod scheme;
+pub mod similar;
 pub mod strings;
 pub mod supersession;
 pub mod time;

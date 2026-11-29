@@ -406,3 +406,94 @@ fn a_cancelled_assign_all_keeps_nothing() {
     assert!(matches!(host.run("assign-all", json!({})), Err(HostError::Cancelled)));
     assert!(host.files.keys().all(|k| !k.starts_with("records/")));
 }
+
+#[test]
+fn assign_asks_before_a_likely_duplicate() {
+    let mut host = owner();
+    open_design(&mut host, json!({"description": "ACME mounting bracket"}), json!({}));
+    let first = assign(&mut host, json!({}));
+    let first_pn = first["pn"].as_str().unwrap().to_owned();
+
+    // Case, spacing, punctuation and order do not matter, nor one extra word.
+    open_design(&mut host, json!({}), json!({}));
+    let files_before = host.files.clone();
+    let err = host
+        .run("assign", json!({"description": "Bracket, mounting  (acme) steel"}))
+        .unwrap_err();
+    assert!(matches!(&err, HostError::InvalidInput { field, .. } if field == "confirm"));
+    assert_eq!(message(err), s::similar_record(&first_pn, "ACME mounting bracket"));
+    assert!(sent(&host, "document.metadata.set").is_empty());
+    assert_eq!(host.files, files_before);
+
+    // Confirming assigns the next number as usual.
+    let second = assign(
+        &mut host,
+        json!({"description": "Bracket, mounting (acme) steel", "confirm": true}),
+    );
+    assert_ne!(second["pn"], first_pn.as_str());
+
+    // No match, no question; a record of another type is not a duplicate.
+    open_design(&mut host, json!({}), json!({}));
+    assign(&mut host, json!({"description": "ACME shaft"}));
+    open_design(&mut host, json!({}), json!({}));
+    assign(&mut host, json!({"description": "ACME mounting bracket", "type": "drawing"}));
+}
+
+#[test]
+fn void_and_superseded_records_are_not_duplicates() {
+    let mut host = owner();
+    let voided = assign(&mut host, json!({"description": "ACME bracket"}));
+    ok(host.run("void", json!({"pn": voided["pn"], "reason": "Typed twice"})));
+    open_design(&mut host, json!({}), json!({}));
+    let old = assign(&mut host, json!({"description": "ACME bracket"}));
+    open_design(&mut host, json!({}), json!({}));
+    let new = assign(&mut host, json!({"description": "ACME shaft"}));
+    ok(host.run("supersede", json!({"old": old["pn"], "new": new["pn"], "reason": "Stronger"})));
+    open_design(&mut host, json!({}), json!({}));
+    assign(&mut host, json!({"description": "ACME bracket"}));
+}
+
+#[test]
+fn assign_all_asks_once_for_every_likely_duplicate() {
+    let mut host = owner();
+    let bracket = assign(&mut host, json!({"description": "ACME bracket"}));
+    open_design(&mut host, json!({}), json!({}));
+    let bolt = assign(&mut host, json!({"description": "M6 bolt"}));
+    host.replies.insert(
+        "assembly.bom".into(),
+        bom(json!([
+            {"part_number": null, "description": "Bracket ACME", "components": [2, 3]},
+            {"part_number": null, "description": "bolt, M6", "components": [4]},
+            {"part_number": null, "description": "M8 bolt", "components": [5]},
+        ])),
+    );
+    let files_before = host.files.clone();
+    let err = host.run("assign-all", json!({})).unwrap_err();
+    let list = [
+        s::similar_component("Bracket ACME", bracket["pn"].as_str().unwrap()),
+        s::similar_component("bolt, M6", bolt["pn"].as_str().unwrap()),
+    ];
+    assert_eq!(message(err), s::similar_components(&list.join(", ")));
+    assert!(sent(&host, "component.metadata.set").is_empty());
+    assert_eq!(host.files, files_before);
+
+    let reply = ok(host.run("assign-all", json!({"confirm": true})));
+    assert_eq!(reply["assigned"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn assign_all_lists_at_most_five_duplicates() {
+    let mut host = owner();
+    let mut rows = Vec::new();
+    for i in 0..7 {
+        let description = format!("ACME part {i}");
+        open_design(&mut host, json!({}), json!({}));
+        assign(&mut host, json!({"description": description}));
+        rows.push(json!({"part_number": null, "description": description, "components": [10 + i]}));
+    }
+    host.replies.insert("assembly.bom".into(), bom(json!(rows)));
+    let text = message(host.run("assign-all", json!({})).unwrap_err());
+    assert!(text.contains("ACME part 4 ("), "{text}");
+    assert!(!text.contains("ACME part 5 ("), "{text}");
+    assert!(text.contains(&s::parts_more(2)), "{text}");
+}

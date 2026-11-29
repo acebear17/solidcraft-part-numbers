@@ -177,6 +177,22 @@ pub fn import_repeated(pn: &str, row: usize) -> String {
     format!("{pn} is also on row {row}")
 }
 
+// Likely duplicates (§7.2, §7.3): Assign and Assign all ask before a number for a known part.
+/// "PRT-00003 ACME mounting bracket looks similar; tick Assign anyway".
+pub fn similar_record(pn: &str, description: &str) -> String {
+    format!("{pn} {description} looks similar; tick Assign anyway")
+}
+
+/// "Bracket (PRT-00003)": one component in the Assign all list.
+pub fn similar_component(description: &str, pn: &str) -> String {
+    format!("{description} ({pn})")
+}
+
+/// The Assign all refusal: every component that looks like an existing record, in one line.
+pub fn similar_components(list: &str) -> String {
+    format!("these look like existing records: {list}; tick Assign anyway")
+}
+
 impl core::fmt::Display for crate::error::Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         use crate::error::Error as E;
