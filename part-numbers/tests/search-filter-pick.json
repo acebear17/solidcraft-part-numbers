@@ -1,0 +1,26 @@
+{
+  "entry": "search",
+  "description": "Picking a type in the Filter list shows only records of that type.",
+  "grants": {
+    "folders": [
+      {
+        "name": "registry",
+        "read": true,
+        "write": true,
+        "from": "fixtures/acme-registry"
+      }
+    ]
+  },
+  "params": {
+    "path": "/filter_type",
+    "row": "assembly"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "registry": "read_only",
+        "results": 1
+      }
+    }
+  }
+}

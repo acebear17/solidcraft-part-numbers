@@ -45,6 +45,10 @@ pub const REMEMBER_RESULTS: usize = 20;
 /// Most rows in the replacement chain and the code-list table.
 const MAX_CHAIN: usize = 50;
 const MAX_CODE_ROWS: usize = 500;
+/// Options shown in one filter pick list, after "Any".
+pub const MAX_FILTER_ROWS: usize = 100;
+/// The row id of a pick list's "Any" option.
+pub const FILTER_ANY: &str = "*";
 
 pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<Value, HostError>> {
     Some(match entry {
@@ -86,6 +90,8 @@ pub struct Shown {
     pub results: Vec<Record>,
     /// The selected record, when the registry was read.
     pub selected: Option<Record>,
+    /// The type filter's display name, when the filter names a type key.
+    pub type_name: Option<String>,
 }
 
 /// True when an error means the registry folder cannot be reached, not that a file in it is bad.
@@ -110,6 +116,8 @@ fn display_name(host: &mut impl Host) -> Result<Option<String>, HostError> {
         .and_then(|v| v.as_str().map(str::to_owned)))
 }
 
+const STATUSES: [Status; 4] = [Status::Active, Status::Superseded, Status::Obsolete, Status::Void];
+
 pub fn status_label(status: Status) -> &'static str {
     match status {
         Status::Active => s::STATUS_ACTIVE,
@@ -125,7 +133,7 @@ pub fn parse_status(text: &str) -> Result<Option<Status>, HostError> {
     if text.is_empty() || text.eq_ignore_ascii_case(s::STATUS_ANY) {
         return Ok(None);
     }
-    [Status::Active, Status::Superseded, Status::Obsolete, Status::Void]
+    STATUSES
         .into_iter()
         .find(|st| text.eq_ignore_ascii_case(status_label(*st)))
         .map(Some)
@@ -170,6 +178,38 @@ impl Cells {
             self.row(bind, i, format!("r{i}"), &[("item", item), ("value", value)]);
         }
     }
+
+    /// A filter pick list: "Any", then each `(id, name)` option, the one matching `current`
+    /// ticked.
+    fn filter(&mut self, bind: &str, current: &str, options: &[(&str, &str)]) {
+        let current = current.trim();
+        let all = std::iter::once((FILTER_ANY, s::STATUS_ANY)).chain(options.iter().copied().take(MAX_FILTER_ROWS));
+        for (i, (id, name)) in all.enumerate() {
+            let active = if id == FILTER_ANY {
+                current.is_empty()
+            } else {
+                id.eq_ignore_ascii_case(current) || name.eq_ignore_ascii_case(current)
+            };
+            self.row(bind, i, id, &[("name", &s::filter_option(active, name))]);
+        }
+    }
+
+    /// The status pick list, which is the same online and offline.
+    fn status_filter(&mut self, current: &str) {
+        let options: Vec<(&str, &str)> = STATUSES
+            .iter()
+            .map(|st| (status_label(*st), status_label(*st)))
+            .collect();
+        self.filter(ui::FILTER_STATUS_BIND, current, &options);
+    }
+}
+
+/// Distinct values, sorted and compared without case.
+fn distinct<'a>(values: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut out: Vec<&str> = values.map(str::trim).filter(|v| !v.is_empty()).collect();
+    out.sort_by_key(|v| v.to_lowercase());
+    out.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    out
 }
 
 /// The registry's state as the panel shows it.
@@ -232,14 +272,6 @@ pub fn render<H: Host>(store: &mut Store<'_, H>, known: Known) -> Result<Shown, 
     let mut cells = Cells::default();
     let search = ui::SEARCH_BIND;
     cells.text(format!("{search}/query"), view.query.as_str());
-    cells.text(format!("{search}/type"), view.record_type.as_str());
-    let status_choice = if view.status.is_empty() {
-        s::STATUS_ANY
-    } else {
-        view.status.as_str()
-    };
-    cells.text(format!("{search}/status"), status_choice);
-    cells.text(format!("{search}/project"), view.project.as_str());
     let me = ui::ME_BIND;
     cells.text(format!("{me}/display_name"), name.clone().unwrap_or_default());
 
@@ -268,6 +300,18 @@ pub fn render<H: Host>(store: &mut Store<'_, H>, known: Known) -> Result<Shown, 
     ];
     if let Some(id) = &install {
         rows.push((s::STATUS_INSTALL_ID, id.as_str()));
+    }
+    for (label, value) in [
+        (
+            s::FIELD_TYPE,
+            shown.type_name.as_deref().unwrap_or(view.record_type.as_str()),
+        ),
+        (s::FIELD_STATUS, view.status.as_str()),
+        (s::FIELD_PROJECT, view.project.as_str()),
+    ] {
+        if !value.trim().is_empty() {
+            rows.push((label, value));
+        }
     }
     if let Some(text) = &count_text {
         rows.push((s::STATUS_RESULTS, text.as_str()));
@@ -315,6 +359,20 @@ fn registry_view<H: Host>(
     for shard in 0..shards {
         records.extend(store.shard(shard).map_err(|e| store.error(e))?);
     }
+
+    let types: Vec<(&str, &str)> = config.types.iter().map(|t| (t.key.as_str(), t.name.as_str())).collect();
+    cells.filter(ui::FILTER_TYPE_BIND, &view.record_type, &types);
+    cells.status_filter(&view.status);
+    let projects: Vec<(&str, &str)> = distinct(records.iter().filter_map(|r| r.project.as_deref()))
+        .into_iter()
+        .map(|p| (p, p))
+        .collect();
+    cells.filter(ui::FILTER_PROJECT_BIND, &view.project, &projects);
+    shown.type_name = config
+        .types
+        .iter()
+        .find(|t| t.key.eq_ignore_ascii_case(view.record_type.trim()))
+        .map(|t| t.name.clone());
 
     let query = view.query.trim().to_lowercase();
     let wanted_type = view.record_type.trim().to_lowercase();
@@ -628,6 +686,14 @@ fn offline_view<H: Host>(store: &mut Store<'_, H>, view: &View, cells: &mut Cell
     if rows.is_empty() {
         return (State::Unreachable, None);
     }
+    let types: Vec<(&str, &str)> = distinct(rows.iter().map(|r| r.record_type.as_str()))
+        .into_iter()
+        .map(|t| (t, t))
+        .collect();
+    cells.filter(ui::FILTER_TYPE_BIND, &view.record_type, &types);
+    cells.status_filter(&view.status);
+    cells.filter(ui::FILTER_PROJECT_BIND, &view.project, &[]);
+
     let query = view.query.trim().to_lowercase();
     let wanted_type = view.record_type.trim().to_lowercase();
     let wanted_status = parse_status(&view.status).unwrap_or(None);
@@ -693,14 +759,45 @@ fn set_search_field(view: &mut View, key: &str, value: String) -> Result<(), Hos
     Ok(())
 }
 
-/// Edit entry: changes the search form and shows the matching records. Takes a form event
-/// (`path` `/search/<field>`) or any of `query`, `type`, `status` and `project`.
+/// The view field a filter pick list sets.
+fn filter_key(path: &str) -> Option<&'static str> {
+    match path {
+        ui::FILTER_TYPE_BIND => Some("type"),
+        ui::FILTER_STATUS_BIND => Some("status"),
+        ui::FILTER_PROJECT_BIND => Some("project"),
+        _ => None,
+    }
+}
+
+/// A pick from a filter list. "Any", no row, or the active option again clears the filter.
+fn pick_filter(view: &mut View, key: &str, row: Option<&str>) -> Result<(), HostError> {
+    let current = match key {
+        "type" => view.record_type.as_str(),
+        "status" => view.status.as_str(),
+        _ => view.project.as_str(),
+    };
+    let value = match row.map(str::trim) {
+        None | Some(FILTER_ANY) | Some("") => String::new(),
+        Some(r) if r.eq_ignore_ascii_case(current.trim()) => String::new(),
+        Some(r) => r.to_owned(),
+    };
+    set_search_field(view, key, value)
+}
+
+/// Edit entry: changes the search and shows the matching records. Takes a search box event
+/// (`path` `/search/query`), a pick from a filter list (`path` `/filter_<field>`, `row`), or any
+/// of `query`, `type`, `status` and `project`.
 fn search(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
     let mut view = load_view(host);
     let prefix = format!("{}/", ui::SEARCH_BIND);
-    match params["path"].as_str().and_then(|p| p.strip_prefix(prefix.as_str())) {
-        Some(key) => set_search_field(&mut view, key, text_of(&params["value"]).unwrap_or_default())?,
-        None => {
+    let path = params["path"].as_str();
+    match (
+        path.and_then(|p| p.strip_prefix(prefix.as_str())),
+        path.and_then(filter_key),
+    ) {
+        (Some(key), _) => set_search_field(&mut view, key, text_of(&params["value"]).unwrap_or_default())?,
+        (None, Some(key)) => pick_filter(&mut view, key, params["row"].as_str())?,
+        (None, None) => {
             for key in ["query", "type", "status", "project"] {
                 if let Some(value) = text_of(&params[key]) {
                     set_search_field(&mut view, key, value)?;

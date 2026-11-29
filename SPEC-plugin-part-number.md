@@ -259,11 +259,11 @@ SolidCraft plugins currently have no append, no create-if-absent, and writes are
 
 ## 9. User interface (Q16)
 
-### 9.1 Docked panel "Part Numbers"
-Tabs:
-- **Registry**: search, filter by type / status / project, record details, decode view, history, supersede chain.
+### 9.1 Docked panel "Records"
+The panel is titled **Records**; the host already puts the plugin name in front of it. Tabs:
+- **Registry**: a search box over four sub-tabs: **Results**; **Filter**, with pick lists for type, status and project; **Record** (details and decode view); **History** (history and supersede chain). The `ui@0.1` form choice field has a fixed list in the manifest, and a panel event cannot open a dialog, so the filters are one-column tables built from the registry: "Any", every type in `config.json`, every status, and every project the records use (at most 100 each). Picking a row filters by it and ticks it; picking it again, or "Any", clears that filter. The active filters are also listed in the status table above the tabs. Offline, the type list comes from the cached rows and the project list only offers "Any". The sub-tabs keep each page short, because the host draws the panel without a scroll bar of its own.
 - **This design**: number, revision, status of the open design; warnings. Its components are not listed yet (§14).
-- **Settings**: schemes, segment editor, code lists, types and prefixes, skip letters, digit count, counter scope, file-name template, display name.
+- **Settings**: the display name, then three sub-tabs: **Types** (types and prefixes, scheme and pattern), **Codes** (code lists) and **Other** (skip letters, file-name template). The tables are read-only; the settings entries (§9.4) change them.
 
 The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains are shown as indented tables.
 

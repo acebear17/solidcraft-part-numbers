@@ -80,9 +80,14 @@ pub struct Panel {
 /// Table bound at `/status`: one row per item, with `item` and `value` columns. It sits above
 /// the tabs, so it also carries the Offline badge (§6.6) and the search count.
 pub const STATUS_BIND: &str = "/status";
-/// Registry tab: search form, results, then the selected record's details, decode, history and
-/// replacement chain.
+/// Registry tab: the search box over four sub-tabs: results; the type, status and project pick
+/// lists; the selected record's details and decode; its history and replacement chain.
 pub const SEARCH_BIND: &str = "/search";
+pub const FILTER_TYPE_BIND: &str = "/filter_type";
+pub const FILTER_STATUS_BIND: &str = "/filter_status";
+pub const FILTER_PROJECT_BIND: &str = "/filter_project";
+/// The entry the search box and the pick lists run.
+pub const SEARCH_ENTRY: &str = "search";
 pub const RESULTS_BIND: &str = "/results";
 pub const DETAILS_BIND: &str = "/details";
 pub const DECODE_BIND: &str = "/decode";
@@ -129,8 +134,19 @@ fn text_field(key: &'static str, label: &'static str, on_change: Option<&'static
     }
 }
 
+/// A one-column pick list: each row is an option, the active one marked; picking a row runs
+/// `search`, which reads the table's bind from the event path.
+fn filter(bind: &'static str, label: &'static str) -> Widget {
+    Widget::Table(Table {
+        bind,
+        row_id: "id",
+        columns: vec![col("name", label)],
+        select: Select::Single,
+        on_select: Some(SEARCH_ENTRY),
+    })
+}
+
 pub fn panel() -> Panel {
-    let search = Some("search");
     let nodes = vec![
         // 0
         Widget::Group(vec![1, 2, 3]),
@@ -151,75 +167,29 @@ pub fn panel() -> Panel {
             (s::TAB_SETTINGS, 6),
         ]),
         // 4: Registry
-        Widget::Group(vec![7, 8, 9, 10, 11, 12]),
+        Widget::Group(vec![7, 8]),
         // 5: This design
-        Widget::Group(vec![13, 14, 19]),
+        Widget::Group(vec![9, 10]),
         // 6: Settings
-        Widget::Group(vec![15, 16, 17, 18]),
+        Widget::Group(vec![11, 26]),
         // 7
         Widget::Form(Form {
             bind: SEARCH_BIND,
-            fields: vec![
-                text_field("query", s::FIELD_SEARCH, search),
-                text_field("type", s::FIELD_TYPE, search),
-                Field {
-                    key: "status",
-                    label: s::FIELD_STATUS,
-                    kind: FieldKind::Choice,
-                    choices: s::STATUS_CHOICES,
-                    on_change: search,
-                },
-                text_field("project", s::FIELD_PROJECT, search),
-            ],
+            fields: vec![text_field("query", s::FIELD_SEARCH, Some(SEARCH_ENTRY))],
         }),
-        // 8
-        Widget::Table(Table {
-            bind: RESULTS_BIND,
-            row_id: "id",
-            columns: vec![
-                col("pn", s::COLUMN_NUMBER),
-                col("type", s::COLUMN_TYPE),
-                col("revision", s::COLUMN_REVISION),
-                col("status", s::COLUMN_STATUS),
-                col("description", s::COLUMN_DESCRIPTION),
-            ],
-            select: Select::Single,
-            on_select: Some("select-record"),
-        }),
-        item_value(DETAILS_BIND),
-        table(
-            DECODE_BIND,
-            vec![
-                col("segment", s::COLUMN_SEGMENT),
-                col("text", s::COLUMN_TEXT),
-                col("meaning", s::DETAIL_MEANING),
-            ],
-        ),
-        table(
-            HISTORY_BIND,
-            vec![
-                col("date", s::COLUMN_DATE),
-                col("action", s::COLUMN_ACTION),
-                col("by", s::COLUMN_BY),
-                col("note", s::COLUMN_NOTE),
-            ],
-        ),
-        table(
-            CHAIN_BIND,
-            vec![
-                col("pn", s::COLUMN_NUMBER),
-                col("revision", s::COLUMN_REVISION),
-                col("status", s::COLUMN_STATUS),
-                col("description", s::COLUMN_DESCRIPTION),
-            ],
-        ),
-        // 13
-        Widget::Text(s::DESIGN_HINT),
+        Widget::Tabs(vec![
+            (s::TAB_RESULTS, 15),
+            (s::TAB_FILTER, 16),
+            (s::TAB_RECORD, 17),
+            (s::TAB_HISTORY, 18),
+        ]),
+        // 9
         Widget::Toolbar(vec![Button {
             label: s::BUTTON_CHECK_DESIGN,
             entry: CHECK_DESIGN_ENTRY,
         }]),
-        // 15
+        item_value(DESIGN_BIND),
+        // 11
         Widget::Form(Form {
             bind: ME_BIND,
             fields: vec![text_field(
@@ -247,8 +217,61 @@ pub fn panel() -> Panel {
             ],
         ),
         item_value(SHOP_BIND),
+        // 15: Results
+        Widget::Table(Table {
+            bind: RESULTS_BIND,
+            row_id: "id",
+            columns: vec![
+                col("pn", s::COLUMN_NUMBER),
+                col("type", s::COLUMN_TYPE),
+                col("revision", s::COLUMN_REVISION),
+                col("status", s::COLUMN_STATUS),
+                col("description", s::COLUMN_DESCRIPTION),
+            ],
+            select: Select::Single,
+            on_select: Some("select-record"),
+        }),
+        // 16: Filter
+        Widget::Group(vec![19, 20, 21]),
+        // 17: Record
+        Widget::Group(vec![22, 23]),
+        // 18: History
+        Widget::Group(vec![24, 25]),
         // 19
-        item_value(DESIGN_BIND),
+        filter(FILTER_TYPE_BIND, s::FIELD_TYPE),
+        filter(FILTER_STATUS_BIND, s::FIELD_STATUS),
+        filter(FILTER_PROJECT_BIND, s::FIELD_PROJECT),
+        // 22
+        item_value(DETAILS_BIND),
+        table(
+            DECODE_BIND,
+            vec![
+                col("segment", s::COLUMN_SEGMENT),
+                col("text", s::COLUMN_TEXT),
+                col("meaning", s::DETAIL_MEANING),
+            ],
+        ),
+        // 24
+        table(
+            HISTORY_BIND,
+            vec![
+                col("date", s::COLUMN_DATE),
+                col("action", s::COLUMN_ACTION),
+                col("by", s::COLUMN_BY),
+                col("note", s::COLUMN_NOTE),
+            ],
+        ),
+        table(
+            CHAIN_BIND,
+            vec![
+                col("pn", s::COLUMN_NUMBER),
+                col("revision", s::COLUMN_REVISION),
+                col("status", s::COLUMN_STATUS),
+                col("description", s::COLUMN_DESCRIPTION),
+            ],
+        ),
+        // 26: Settings sub-tabs, so no page runs past the panel's bottom edge.
+        Widget::Tabs(vec![(s::TAB_TYPES, 12), (s::TAB_CODES, 13), (s::TAB_OTHER, 14)]),
     ];
     Panel {
         id: s::PANEL_ID,

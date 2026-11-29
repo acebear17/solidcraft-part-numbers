@@ -700,7 +700,7 @@
       "panels": [
         {
           "id": "part-numbers",
-          "title": "Part Numbers",
+          "title": "Records",
           "zones": [
             "right",
             "left"
@@ -772,30 +772,23 @@
                 "widget": {
                   "group": [
                     7,
-                    8,
+                    8
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
                     9,
-                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
                     11,
-                    12
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "group": [
-                    13,
-                    14,
-                    19
-                  ]
-                }
-              },
-              {
-                "widget": {
-                  "group": [
-                    15,
-                    16,
-                    17,
-                    18
+                    26
                   ]
                 }
               },
@@ -806,39 +799,152 @@
                     "fields": [
                       {
                         "key": "query",
-                        "label": "Search",
-                        "kind": "text",
-                        "choices": [],
-                        "on_change": "search"
-                      },
-                      {
-                        "key": "type",
-                        "label": "Type",
-                        "kind": "text",
-                        "choices": [],
-                        "on_change": "search"
-                      },
-                      {
-                        "key": "status",
-                        "label": "Status",
-                        "kind": "choice",
-                        "choices": [
-                          "Any",
-                          "Active",
-                          "Superseded",
-                          "Obsolete",
-                          "Void"
-                        ],
-                        "on_change": "search"
-                      },
-                      {
-                        "key": "project",
-                        "label": "Project",
+                        "label": "  Search",
                         "kind": "text",
                         "choices": [],
                         "on_change": "search"
                       }
                     ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Results",
+                      "child": 15
+                    },
+                    {
+                      "label": "Filter",
+                      "child": 16
+                    },
+                    {
+                      "label": "Record",
+                      "child": 17
+                    },
+                    {
+                      "label": "History",
+                      "child": 18
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Check design",
+                      "entry": "check-design"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/design",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/me",
+                    "fields": [
+                      {
+                        "key": "display_name",
+                        "label": "  Your name",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": "set-display-name"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/types",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "prefix",
+                        "label": "Prefix"
+                      },
+                      {
+                        "key": "scheme",
+                        "label": "Scheme"
+                      },
+                      {
+                        "key": "pattern",
+                        "label": "Pattern"
+                      },
+                      {
+                        "key": "enabled",
+                        "label": "On"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/codes",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "code",
+                        "label": "Code"
+                      },
+                      {
+                        "key": "description",
+                        "label": "Description"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Status"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/shop",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value"
+                      }
+                    ],
+                    "select": "none"
                   }
                 }
               },
@@ -871,6 +977,79 @@
                     ],
                     "select": "single",
                     "on_select": "select-record"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    19,
+                    20,
+                    21
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    22,
+                    23
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    24,
+                    25
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/filter_type",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Type"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "search"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/filter_status",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Status"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "search"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/filter_project",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Project"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "search"
                   }
                 }
               },
@@ -972,125 +1151,20 @@
               },
               {
                 "widget": {
-                  "text": "Checks the open design for missing, superseded and unknown numbers."
-                }
-              },
-              {
-                "widget": {
-                  "toolbar": [
+                  "tabs": [
                     {
-                      "label": "Check design",
-                      "entry": "check-design"
+                      "label": "Types",
+                      "child": 12
+                    },
+                    {
+                      "label": "Codes",
+                      "child": 13
+                    },
+                    {
+                      "label": "Other",
+                      "child": 14
                     }
                   ]
-                }
-              },
-              {
-                "widget": {
-                  "form": {
-                    "bind": "/me",
-                    "fields": [
-                      {
-                        "key": "display_name",
-                        "label": "Your name",
-                        "kind": "text",
-                        "choices": [],
-                        "on_change": "set-display-name"
-                      }
-                    ]
-                  }
-                }
-              },
-              {
-                "widget": {
-                  "table": {
-                    "bind": "/types",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "name",
-                        "label": "Name"
-                      },
-                      {
-                        "key": "prefix",
-                        "label": "Prefix"
-                      },
-                      {
-                        "key": "scheme",
-                        "label": "Scheme"
-                      },
-                      {
-                        "key": "pattern",
-                        "label": "Pattern"
-                      },
-                      {
-                        "key": "enabled",
-                        "label": "On"
-                      }
-                    ],
-                    "select": "none"
-                  }
-                }
-              },
-              {
-                "widget": {
-                  "table": {
-                    "bind": "/codes",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "code",
-                        "label": "Code"
-                      },
-                      {
-                        "key": "description",
-                        "label": "Description"
-                      },
-                      {
-                        "key": "status",
-                        "label": "Status"
-                      }
-                    ],
-                    "select": "none"
-                  }
-                }
-              },
-              {
-                "widget": {
-                  "table": {
-                    "bind": "/shop",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "item",
-                        "label": "Item"
-                      },
-                      {
-                        "key": "value",
-                        "label": "Value"
-                      }
-                    ],
-                    "select": "none"
-                  }
-                }
-              },
-              {
-                "widget": {
-                  "table": {
-                    "bind": "/design",
-                    "row_id": "id",
-                    "columns": [
-                      {
-                        "key": "item",
-                        "label": "Item"
-                      },
-                      {
-                        "key": "value",
-                        "label": "Value"
-                      }
-                    ],
-                    "select": "none"
-                  }
                 }
               }
             ]

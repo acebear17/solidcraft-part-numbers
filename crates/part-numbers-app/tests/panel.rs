@@ -149,26 +149,47 @@ fn search_filters_by_type_status_and_project() {
 }
 
 #[test]
-fn search_form_events_change_one_field_and_keep_the_rest() {
+fn search_box_and_filter_picks_change_one_field_and_keep_the_rest() {
     let mut host = acme_host();
     host.run("search", json!({"path": "/search/query", "value": {"text": "bracket"}}))
         .unwrap();
     assert_eq!(result_pns(&host), ["ME20-000001", "PRT-00003", "PRT-00001"]);
-    host.run(
-        "search",
-        json!({"path": "/search/project", "value": {"text": "ACME-100"}}),
-    )
-    .unwrap();
+    host.run("search", json!({"path": "/filter_project", "row": "ACME-100"}))
+        .unwrap();
     assert_eq!(result_pns(&host), ["PRT-00003", "PRT-00001"]);
     assert_eq!(host.panel_text("/search/query"), Some("bracket"));
-    assert_eq!(host.panel_text("/search/project"), Some("ACME-100"));
-    host.run("search", json!({"path": "/search/status", "value": {"text": "Active"}}))
+    assert_eq!(item(&host, "/status", s::FIELD_PROJECT), Some("ACME-100"));
+    host.run("search", json!({"path": "/filter_status", "row": s::STATUS_ACTIVE}))
         .unwrap();
     assert_eq!(result_pns(&host), ["PRT-00003"]);
-    assert_eq!(host.panel_text("/search/status"), Some(s::STATUS_ACTIVE));
     // The view survives a refresh.
     host.run("refresh", json!({})).unwrap();
     assert_eq!(result_pns(&host), ["PRT-00003"]);
+    // Picking the active option again, or Any, clears that filter.
+    host.run("search", json!({"path": "/filter_status", "row": s::STATUS_ACTIVE}))
+        .unwrap();
+    assert_eq!(result_pns(&host), ["PRT-00003", "PRT-00001"]);
+    host.run("search", json!({"path": "/filter_project", "row": "*"}))
+        .unwrap();
+    assert_eq!(result_pns(&host), ["ME20-000001", "PRT-00003", "PRT-00001"]);
+    assert_eq!(item(&host, "/status", s::FIELD_PROJECT), None);
+}
+
+#[test]
+fn filter_lists_offer_every_type_status_and_project() {
+    let mut host = acme_host();
+    host.run("search", json!({"path": "/filter_type", "row": "assembly"}))
+        .unwrap();
+    assert_eq!(result_pns(&host), ["ASM-00004"]);
+    assert_eq!(item(&host, "/status", s::FIELD_TYPE), Some("Assembly"));
+    let types = rows(&host, "/filter_type", "name");
+    assert_eq!(types[0], s::filter_option(false, s::STATUS_ANY));
+    assert!(types.contains(&s::filter_option(true, "Assembly")), "{types:?}");
+    assert_eq!(rows(&host, "/filter_type", "id")[0], "*");
+    let statuses = rows(&host, "/filter_status", "name");
+    assert_eq!(statuses.len(), 5);
+    assert_eq!(statuses[0], s::filter_option(true, s::STATUS_ANY));
+    assert_eq!(rows(&host, "/filter_project", "id"), ["*", "ACME-100", "ACME-200"]);
 }
 
 #[test]

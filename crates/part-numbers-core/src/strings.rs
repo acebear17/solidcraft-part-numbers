@@ -4,7 +4,7 @@
 //! these constants instead of writing user-facing text inline.
 
 pub const PANEL_ID: &str = "part-numbers";
-pub const PANEL_TITLE: &str = "Part Numbers";
+pub const PANEL_TITLE: &str = "Records";
 
 pub const BUTTON_REFRESH: &str = "Refresh";
 pub const BUTTON_SET_UP: &str = "Set up registry";
@@ -256,12 +256,25 @@ pub const TAB_REGISTRY: &str = "Registry";
 pub const TAB_THIS_DESIGN: &str = "This design";
 pub const TAB_SETTINGS: &str = "Settings";
 pub const BUTTON_CHECK_DESIGN: &str = "Check design";
+/// Registry sub-tabs.
+pub const TAB_RESULTS: &str = "Results";
+pub const TAB_FILTER: &str = "Filter";
+pub const TAB_RECORD: &str = "Record";
+pub const TAB_HISTORY: &str = "History";
+/// Settings sub-tabs.
+pub const TAB_TYPES: &str = "Types";
+pub const TAB_CODES: &str = "Codes";
+pub const TAB_OTHER: &str = "Other";
+/// Marks the active row of a filter list.
+pub const FILTER_MARK: &str = "\u{2713}";
 
-pub const FIELD_SEARCH: &str = "Search";
+/// Form labels start with two em spaces so their text lines up with the table cards below them,
+/// which the host draws inset from the panel edge. The host trims plain leading spaces.
+pub const FIELD_SEARCH: &str = "\u{2003}\u{2003}Search";
 pub const FIELD_TYPE: &str = "Type";
 pub const FIELD_STATUS: &str = "Status";
 pub const FIELD_PROJECT: &str = "Project";
-pub const FIELD_DISPLAY_NAME: &str = "Your name";
+pub const FIELD_DISPLAY_NAME: &str = "\u{2003}\u{2003}Your name";
 
 pub const COLUMN_NUMBER: &str = "Number";
 pub const COLUMN_TYPE: &str = "Type";
@@ -302,7 +315,6 @@ pub const STATUS_INSTALL_ID: &str = "Install ID";
 pub const YES: &str = "Yes";
 pub const NO: &str = "No";
 
-pub const DESIGN_HINT: &str = "Checks the open design for missing, superseded and unknown numbers.";
 pub const DESIGN_WARNING: &str = "Warning";
 pub const DESIGN_RESULT: &str = "Result";
 pub const DESIGN_OK: &str = "No problems found";
@@ -367,6 +379,15 @@ pub fn indented(depth: usize, text: &str) -> String {
         text.into()
     } else {
         format!("{}↳ {text}", "\u{2003}".repeat(depth - 1))
+    }
+}
+
+/// A filter pick-list row: the active option is ticked, the others keep the same indent.
+pub fn filter_option(active: bool, name: &str) -> String {
+    if active {
+        format!("{FILTER_MARK} {name}")
+    } else {
+        format!("\u{2003} {name}")
     }
 }
 
