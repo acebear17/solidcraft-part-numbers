@@ -4,6 +4,7 @@
 
 pub mod codes;
 pub mod counters;
+pub mod csv;
 pub mod error;
 pub mod ids;
 pub mod record;

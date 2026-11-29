@@ -112,6 +112,28 @@ pub const STATUS_WORD_OBSOLETE: &str = "obsolete";
 pub const STATUS_WORD_VOID: &str = "void";
 pub const CHECK_NONE: &str = "no revision";
 
+// Stage 6: CSV import and export (§10).
+pub const ERROR_IMPORT_MISSING: &str = "put the file to import in the registry folder as import.csv";
+pub const ERROR_CSV_TOO_LARGE: &str = "the file is larger than 1 MiB";
+pub const ERROR_CSV_STATUS: &str = "status must be active, obsolete or void";
+pub const ERROR_BOM_REPLY: &str = "the bill of materials could not be read";
+pub const IMPORT_NOTE: &str = "Imported from CSV";
+pub const PROGRESS_IMPORT_CHECK: &str = "Checking rows";
+pub const PROGRESS_IMPORT_SAVE: &str = "Saving records";
+pub const PROGRESS_EXPORT: &str = "Writing records";
+pub const BOM_ITEM: &str = "Item";
+pub const BOM_PART_NUMBER: &str = "Part number";
+pub const BOM_DESCRIPTION: &str = "Description";
+pub const BOM_REVISION: &str = "Revision";
+pub const BOM_QUANTITY: &str = "Quantity";
+pub const BOM_SUPERSEDED_BY: &str = "Superseded by";
+pub const BOM_OBSOLETE: &str = "Obsolete";
+
+/// "PRT-00001 is also on row 3": a number used twice in one import file.
+pub fn import_repeated(pn: &str, row: usize) -> String {
+    format!("{pn} is also on row {row}")
+}
+
 impl core::fmt::Display for crate::error::Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         use crate::error::Error as E;
@@ -203,6 +225,20 @@ impl core::fmt::Display for crate::error::Error {
                 f,
                 "registry file {file} would be larger than 1 MiB, so the change was not saved"
             ),
+        }
+    }
+}
+
+// Stage 6: CSV file errors (§10).
+impl core::fmt::Display for crate::csv::CsvError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        use crate::csv::CsvError as E;
+        match self {
+            E::NotUtf8 => f.write_str("the file is not UTF-8 text"),
+            E::Empty => f.write_str("the file has no header row"),
+            E::UnclosedQuote { row } => write!(f, "the quoted cell starting on row {row} never ends"),
+            E::DuplicateColumn(c) => write!(f, "the header has column {c:?} twice"),
+            E::MissingColumn(c) => write!(f, "the header needs a {c:?} column"),
         }
     }
 }
