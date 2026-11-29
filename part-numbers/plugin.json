@@ -30,6 +30,12 @@
       {
         "name": "refresh",
         "effect": "read",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Refresh panel"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {}
@@ -38,6 +44,12 @@
       {
         "name": "set-up",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Set up registry"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "required": [
@@ -56,6 +68,13 @@
       {
         "name": "search",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Search"
+          }
+        ],
+        "model_group": false,
         "input_schema": {
           "type": "object",
           "properties": {
@@ -81,6 +100,13 @@
       {
         "name": "select-record",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Show record"
+          }
+        ],
+        "model_group": false,
         "input_schema": {
           "type": "object",
           "properties": {
@@ -94,6 +120,13 @@
       {
         "name": "set-display-name",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Set display name"
+          }
+        ],
+        "model_group": false,
         "input_schema": {
           "type": "object",
           "properties": {
@@ -107,6 +140,12 @@
       {
         "name": "save-settings",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Registry settings"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -124,6 +163,12 @@
       {
         "name": "edit-scheme",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit scheme"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -145,6 +190,12 @@
       {
         "name": "edit-code-list",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit code list"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -178,6 +229,12 @@
       {
         "name": "edit-types",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit types"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -215,6 +272,12 @@
       {
         "name": "assign",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Assign number"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -265,6 +328,12 @@
       {
         "name": "assign-all",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Assign numbers to all components"
+          }
+        ],
         "job": true,
         "input_schema": {
           "type": "object",
@@ -311,6 +380,12 @@
       {
         "name": "revise",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Revise"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -325,6 +400,12 @@
       {
         "name": "release",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Release"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -348,6 +429,12 @@
       {
         "name": "supersede",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Supersede"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "required": [
@@ -392,6 +479,12 @@
       {
         "name": "obsolete",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Mark obsolete"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -410,6 +503,12 @@
       {
         "name": "void",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Void"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "required": [
@@ -431,6 +530,12 @@
       {
         "name": "take-over",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Take over registry"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "required": [
@@ -452,6 +557,12 @@
       {
         "name": "edit-record",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit record"
+          }
+        ],
         "input_schema": {
           "type": "object",
           "properties": {
@@ -491,6 +602,13 @@
       {
         "name": "check-design",
         "effect": "read",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Check design"
+          }
+        ],
+        "model_group": false,
         "input_schema": {
           "type": "object",
           "properties": {}
@@ -499,6 +617,12 @@
       {
         "name": "import-csv",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Import CSV"
+          }
+        ],
         "job": true,
         "input_schema": {
           "type": "object",
@@ -508,6 +632,12 @@
       {
         "name": "export-csv",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Export registry CSV"
+          }
+        ],
         "job": true,
         "input_schema": {
           "type": "object",
@@ -517,11 +647,52 @@
       {
         "name": "export-bom",
         "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Export BOM"
+          }
+        ],
         "job": true,
         "input_schema": {
           "type": "object",
           "properties": {}
         }
+      }
+    ],
+    "ribbon_groups": [
+      {
+        "label": "Part number",
+        "entries": [
+          "assign",
+          "assign-all",
+          "edit-record",
+          "revise",
+          "release",
+          "supersede",
+          "obsolete",
+          "void"
+        ]
+      },
+      {
+        "label": "Registry",
+        "entries": [
+          "refresh",
+          "set-up",
+          "take-over",
+          "save-settings",
+          "edit-types",
+          "edit-scheme",
+          "edit-code-list"
+        ]
+      },
+      {
+        "label": "Import / export",
+        "entries": [
+          "import-csv",
+          "export-csv",
+          "export-bom"
+        ]
       }
     ],
     "ui": {
