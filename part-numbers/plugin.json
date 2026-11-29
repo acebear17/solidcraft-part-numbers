@@ -730,10 +730,6 @@
                     {
                       "label": "Refresh",
                       "entry": "refresh"
-                    },
-                    {
-                      "label": "Set up registry",
-                      "entry": "set-up"
                     }
                   ]
                 }
@@ -794,6 +790,7 @@
               {
                 "widget": {
                   "group": [
+                    29,
                     11,
                     26
                   ]
@@ -1213,6 +1210,16 @@
                     ],
                     "select": "none"
                   }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Set up registry",
+                      "entry": "set-up"
+                    }
+                  ]
                 }
               }
             ]

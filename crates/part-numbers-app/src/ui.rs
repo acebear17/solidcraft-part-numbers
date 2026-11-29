@@ -152,16 +152,10 @@ pub fn panel() -> Panel {
     let nodes = vec![
         // 0
         Widget::Group(vec![1, 2, 3]),
-        Widget::Toolbar(vec![
-            Button {
-                label: s::BUTTON_REFRESH,
-                entry: "refresh",
-            },
-            Button {
-                label: s::BUTTON_SET_UP,
-                entry: "set-up",
-            },
-        ]),
+        Widget::Toolbar(vec![Button {
+            label: s::BUTTON_REFRESH,
+            entry: "refresh",
+        }]),
         item_value(STATUS_BIND),
         Widget::Tabs(vec![
             (s::TAB_REGISTRY, 4),
@@ -172,8 +166,8 @@ pub fn panel() -> Panel {
         Widget::Group(vec![7, 8]),
         // 5: This design
         Widget::Group(vec![9, 27]),
-        // 6: Settings
-        Widget::Group(vec![11, 26]),
+        // 6: Settings. Setting up is done once, so its button lives here, not above the tabs.
+        Widget::Group(vec![29, 11, 26]),
         // 7
         Widget::Form(Form {
             bind: SEARCH_BIND,
@@ -285,6 +279,11 @@ pub fn panel() -> Panel {
                 col("result", s::COLUMN_RESULT),
             ],
         ),
+        // 29
+        Widget::Toolbar(vec![Button {
+            label: s::BUTTON_SET_UP,
+            entry: "set-up",
+        }]),
     ];
     Panel {
         id: s::PANEL_ID,
@@ -412,6 +411,25 @@ mod tests {
         }
         assert_eq!(parents[0], 0);
         assert!(parents.iter().skip(1).all(|x| *x == 1), "{parents:?}");
+    }
+
+    fn buttons(p: &Panel, node: u32) -> Vec<&'static str> {
+        match &p.nodes[node as usize] {
+            Widget::Toolbar(b) => b.iter().map(|x| x.entry).collect(),
+            Widget::Group(c) => c.iter().flat_map(|i| buttons(p, *i)).collect(),
+            _ => vec![],
+        }
+    }
+
+    #[test]
+    fn set_up_is_on_the_settings_tab_not_above_the_tabs() {
+        let p = panel();
+        assert_eq!(buttons(&p, 1), vec!["refresh"]);
+        let settings = match &p.nodes[3] {
+            Widget::Tabs(t) => t.iter().find(|(l, _)| *l == s::TAB_SETTINGS).map(|(_, i)| *i),
+            _ => None,
+        };
+        assert_eq!(settings.map(|i| buttons(&p, i)), Some(vec!["set-up"]));
     }
 
     #[test]
