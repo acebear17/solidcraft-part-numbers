@@ -72,7 +72,10 @@ fn apply<H: Host>(
     change(&mut config, &mut store, params)?;
     // A member picked in the Members table and now retired is no longer picked.
     let mut view = panel::load_view(store.host());
-    if view.member.is_some_and(|slot| panel::active_member(&config, slot).is_none()) {
+    if view
+        .member
+        .is_some_and(|slot| panel::active_member(&config, slot).is_none())
+    {
         view.member = None;
         store.host().user_set(panel::VIEW_KEY, &json!(view))?;
     }

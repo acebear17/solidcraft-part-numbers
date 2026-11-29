@@ -698,7 +698,13 @@ pub fn active_member(config: &Config, slot: u64) -> Option<&Member> {
 
 /// The Members table of a shared registry, the owner first, and a warning for each active
 /// slot past [`SHARE_WARNING_PERCENT`] of its share. Empty when the registry is not shared.
-fn members_table<H: Host>(store: &mut Store<'_, H>, config: &Config, view: &View, cells: &mut Cells, shown: &mut Shown) {
+fn members_table<H: Host>(
+    store: &mut Store<'_, H>,
+    config: &Config,
+    view: &View,
+    cells: &mut Cells,
+    shown: &mut Shown,
+) {
     let Some(shared) = &config.shared else {
         return;
     };

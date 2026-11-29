@@ -389,7 +389,10 @@ fn picking_a_row_and_pressing_retire_member_retires_it() {
     let err = shop.run(OWNER, "retire-member", press()).unwrap_err();
     assert_eq!(message(err), s::ERROR_PICK_MEMBER);
     ok(shop.run(OWNER, "select-member", pick("2")));
-    assert_eq!(column(&shop.host, "/members", "name")[2], s::filter_option(true, "ACME lab"));
+    assert_eq!(
+        column(&shop.host, "/members", "name")[2],
+        s::filter_option(true, "ACME lab")
+    );
     ok(shop.run(OWNER, "retire-member", press()));
     assert!(retired(&shop, 1));
     assert!(!retired(&shop, 0));
