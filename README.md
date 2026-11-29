@@ -9,6 +9,8 @@ The design is in [SPEC-plugin-part-number.md](SPEC-plugin-part-number.md); §14 
 still open. The plugin has a docked **Records** panel for searching and filtering the registry, checking the open design and
 viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
 void them, and to import and export CSV and BOMs.
+Before it assigns a number, it asks if the description looks like a part already in the
+registry, so the same part does not get two numbers.
 
 ### Sharing a registry
 

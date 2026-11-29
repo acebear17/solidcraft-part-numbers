@@ -255,9 +255,11 @@ Several installs write one registry folder without new host file operations, bec
 ### 7.2 Assigning to a design (Q12, Q18)
 - **Assign number** writes the properties, then offers **Save As** with a file-name template, default `{pn}_{rev}_{description}` (configurable; off by default).
 - The open design is never renamed (SolidCraft refuses moving the open design).
+- **Likely duplicates**: before issuing, the description is compared with every active record of the same type, ignoring case, spacing, punctuation and word order. Word sets that are equal, or where one holds the other plus at most one word, ask "PRT-00003 ACME mounting bracket looks similar; tick Assign anyway". Ticking **Assign anyway** (`confirm`) assigns as usual; void, superseded and obsolete records never match.
 
 ### 7.3 Assemblies (Q56)
 **Assign numbers to all unnumbered parts** lists every unnumbered component in the open assembly, lets the user pick a scheme and codes per row or per selection, and writes the numbers into the components.
+Likely duplicates (§7.2) are listed in one refusal for the whole assembly, up to five components and a count of the rest; **Assign anyway** numbers them all.
 
 ### 7.4 Drawings (Q40)
 **Release** fills the drawing title block cells (part number, revision, description) via `drawing.sheet.set` `title_block_overrides`, and adds a revision row (date, display name, change note) via `drawing.revision.add`.

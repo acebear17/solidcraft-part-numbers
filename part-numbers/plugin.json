@@ -328,6 +328,11 @@
             "save_as": {
               "type": "boolean",
               "title": "Save a copy named after the number"
+            },
+            "confirm": {
+              "type": "boolean",
+              "title": "Assign anyway",
+              "description": "Assign even if it looks like a record already in the registry."
             }
           }
         }
@@ -380,6 +385,11 @@
                 "type": "integer"
               },
               "description": "Leave empty for every component without a number."
+            },
+            "confirm": {
+              "type": "boolean",
+              "title": "Assign anyway",
+              "description": "Assign even if it looks like a record already in the registry."
             }
           }
         }
