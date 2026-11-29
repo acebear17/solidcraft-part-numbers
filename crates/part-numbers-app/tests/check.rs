@@ -5,6 +5,7 @@
 mod common;
 
 use common::acme_host;
+use part_numbers_app::entries::check::TABLE_ROWS;
 use part_numbers_app::fake::FakeHost;
 use part_numbers_app::host::{Datum, Host, HostError, Level};
 use part_numbers_app::owner;
@@ -438,24 +439,49 @@ fn every_problem_shows_on_the_settings_tab() {
     assert_eq!(shown(&host), lines);
 }
 
-#[test]
-fn a_second_check_leaves_no_line_from_the_first() {
-    let mut host = acme_host();
-    let good = host.file_json(reg::COUNTERS_FILE).unwrap();
-    let mut counters = good.clone();
-    counters["counters"]["Simple"] = json!(2);
-    counters["next_id"] = json!(2);
-    put_json(&mut host, reg::COUNTERS_FILE, &counters);
+/// A report too long for the table, all of it in the run's result.
+fn long_report() -> (FakeHost, Vec<String>) {
+    let mut host = edit_shard(|records| {
+        let link = records[0]["supersession"]["superseded_by"][0].clone();
+        let links: Vec<Value> = (90..100)
+            .map(|id| {
+                let mut l = link.clone();
+                l["id"] = json!(id);
+                l
+            })
+            .collect();
+        records[0]["supersession"]["superseded_by"] = json!(links);
+    });
     let (ok, lines) = check(&mut host);
     assert!(!ok);
-    assert!(lines.len() > 1, "{lines:?}");
-    put_json(&mut host, reg::COUNTERS_FILE, &good);
+    assert!(lines.len() > TABLE_ROWS, "{lines:?}");
+    (host, lines)
+}
+
+#[test]
+fn a_long_report_shows_its_first_lines_and_how_many_more() {
+    let (host, lines) = long_report();
+    let shown = shown(&host);
+    assert_eq!(shown.len(), TABLE_ROWS);
+    assert_eq!(shown[..TABLE_ROWS - 1], lines[..TABLE_ROWS - 1]);
+    assert_eq!(
+        shown[TABLE_ROWS - 1],
+        s::check_table_more(lines.len() - (TABLE_ROWS - 1))
+    );
+}
+
+#[test]
+fn a_second_check_leaves_no_line_from_the_first() {
+    let (mut host, _) = long_report();
+    host.files = acme_host().files;
     let (ok, _) = check(&mut host);
     assert!(ok);
     assert_eq!(shown(&host), [s::CHECK_FINE]);
-    // Every row a report can fill is written, so nothing from the first check is left.
+    // Every row is written each time, so nothing from the first check is left, and no row past
+    // the table's exists.
     let bind = part_numbers_app::ui::CHECK_BIND;
-    for i in 1..part_numbers_core::check::MAX_REPORT_LINES {
+    for i in 1..TABLE_ROWS {
         assert_eq!(host.panel_text(&format!("{bind}/{i}/line")), Some(""), "row {i}");
     }
+    assert_eq!(host.panel_text(&format!("{bind}/{TABLE_ROWS}/line")), None);
 }

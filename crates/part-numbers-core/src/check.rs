@@ -16,9 +16,6 @@ use crate::strings as s;
 /// Most report lines before the rest are summed up in one line.
 pub const MAX_LINES: usize = 100;
 
-/// The most lines [`report`] gives: [`MAX_LINES`] problems and the line that says how many more.
-pub const MAX_REPORT_LINES: usize = MAX_LINES + 1;
-
 /// What was read from one slot's files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SlotScan {
@@ -253,20 +250,21 @@ fn shares_and_counters(scan: &Scan, out: &mut Vec<Problem>) {
             }
         }
         let Some(counters) = &slot.counters else { continue };
+        // The id counter and a running-number counter can both be behind the same record; it is
+        // reported once, since the line names the record, not the counter.
+        let mut named: BTreeSet<&str> = BTreeSet::new();
         if let Some(r) = highest_id.filter(|r| r.id >= counters.next_id) {
-            behind.push(Problem::CounterBehind {
-                file: counters_file.clone(),
-                pn: r.pn.clone(),
-            });
+            named.insert(&r.pn);
         }
         for (key, (n, pn)) in highest {
             if counters.counters.last(&key) < n {
-                behind.push(Problem::CounterBehind {
-                    file: counters_file.clone(),
-                    pn: pn.into(),
-                });
+                named.insert(pn);
             }
         }
+        behind.extend(named.into_iter().map(|pn| Problem::CounterBehind {
+            file: counters_file.clone(),
+            pn: pn.into(),
+        }));
     }
     out.append(&mut outside);
     out.append(&mut behind);
@@ -538,6 +536,11 @@ mod tests {
         let mut scan = single(vec![record(0, 1), record(1, 7)]);
         if let Some(c) = scan.slots[0].counters.as_mut() {
             c.counters.0.insert("Simple".into(), 3);
+        }
+        assert_eq!(lines(&scan), ["counters.json: counter is behind PRT-00007"]);
+        // Both counters behind the same record: one line.
+        if let Some(c) = scan.slots[0].counters.as_mut() {
+            c.next_id = 1;
         }
         assert_eq!(lines(&scan), ["counters.json: counter is behind PRT-00007"]);
 

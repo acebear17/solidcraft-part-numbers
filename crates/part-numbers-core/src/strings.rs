@@ -593,6 +593,13 @@ pub fn check_not_indexed(file: &str, pn: &str) -> String {
     format!("{pn}: missing from {file}")
 }
 
+/// The Last check table's final row when the report has more lines than the table shows. A run
+/// started from the panel opens SolidCraft's run window, which lists the whole report.
+pub fn check_table_more(more: usize) -> String {
+    let lines = if more == 1 { "line" } else { "lines" };
+    format!("{more} more {lines}; the run window lists the full report.")
+}
+
 /// The last report line when the list was cut short.
 pub fn check_more(shown: usize, total: usize) -> String {
     format!("Showing the first {shown} of {total} problems; fix these and check again for the rest.")

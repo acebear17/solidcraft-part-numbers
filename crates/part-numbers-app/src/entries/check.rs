@@ -48,19 +48,32 @@ fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
     Ok(json!({ "ok": problems.is_empty(), "problems": lines }))
 }
 
-/// The Settings tab's Last check table: one row per report line. Only these cells change, so the
-/// rest of the panel stays as it was. The host cannot remove panel cells, so every row a report
-/// can fill is written each time, blank past this report, and no line from an earlier check stays
-/// (spec §9.2).
+/// Rows in the Settings tab's Last check table.
+pub const TABLE_ROWS: usize = 6;
+
+/// The Settings tab's Last check table: the report's first lines, and when they do not all fit,
+/// a last row saying how many more the run window lists. Only these cells change, so the rest of
+/// the panel stays as it was. The host cannot remove panel cells, so all [`TABLE_ROWS`] rows are
+/// written each time, blank past this report, and no line from an earlier check stays; a few
+/// fixed rows keep the settings below the table in view (spec §9.2).
 fn result_cells(lines: &[String]) -> Vec<Datum> {
     let text = |path: String, text: &str| Datum {
         path,
         value: Cell::Text(text.to_owned()),
     };
-    (0..lines.len().max(check::MAX_REPORT_LINES))
-        .flat_map(|i| {
+    let mut rows: Vec<String> = if lines.len() > TABLE_ROWS {
+        let shown = TABLE_ROWS - 1;
+        let mut rows = lines[..shown].to_vec();
+        rows.push(s::check_table_more(lines.len() - shown));
+        rows
+    } else {
+        lines.to_vec()
+    };
+    rows.resize(TABLE_ROWS, String::new());
+    rows.iter()
+        .enumerate()
+        .flat_map(|(i, line)| {
             let row = format!("{}/{i}", ui::CHECK_BIND);
-            let line = lines.get(i).map_or("", String::as_str);
             [
                 text(format!("{row}/id"), &format!("c{i}")),
                 text(format!("{row}/line"), line),
