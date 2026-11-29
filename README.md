@@ -19,9 +19,11 @@ its own files under `slots/` and issues numbers from its own fixed share of ever
 computers never write the same file and no number is issued twice. **Retire member** stops a
 member for good; its share is never reused. See spec §6.5.
 
-**Check registry** on the Settings tab reads every file in the registry, changes nothing, and
-lists damaged files, repeated numbers, counters that fell behind and broken replacement links or
-index entries. Any computer can run it, including read-only ones. See spec §9.2.
+**Check registry** on the Settings tab reads the registry's settings, counters, records and the
+index files those records belong in, changes nothing, and lists damaged files, repeated numbers,
+counters that fell behind and broken replacement links or index entries. Any computer can run
+it, including read-only ones. A registry too large for one run gets a partial report that says
+so. See spec §9.2.
 
 ## Install
 
