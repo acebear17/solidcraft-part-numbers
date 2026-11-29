@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "config.schema.json",
+  "title": "registry/config.json",
+  "description": "Registry settings: numbering schemes, code lists, record types and revision rules (spec 6.1).",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "book": { "$ref": "#/$defs/book" },
+    "types": { "type": "array", "items": { "$ref": "#/$defs/record_type" } },
+    "revisions": {
+      "type": "object",
+      "properties": { "skip": { "type": "string", "pattern": "^[A-Z]*$" } },
+      "required": ["skip"],
+      "additionalProperties": false
+    },
+    "save_as_template": { "type": "string" }
+  },
+  "required": ["schema_version", "book", "types"],
+  "additionalProperties": false,
+  "$defs": {
+    "book": {
+      "type": "object",
+      "properties": {
+        "schemes": { "type": "array", "items": { "$ref": "#/$defs/scheme" } },
+        "code_lists": { "type": "array", "items": { "$ref": "#/$defs/code_list" } }
+      },
+      "required": ["schemes"],
+      "additionalProperties": false
+    },
+    "scheme": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "version": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "segments": { "type": "array", "items": { "$ref": "#/$defs/segment" } },
+        "counter": { "enum": ["shared", "per_code"] }
+      },
+      "required": ["name", "version", "segments"],
+      "additionalProperties": false
+    },
+    "segment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "fixed" }, "text": { "type": "string" } },
+          "required": ["kind", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "code" }, "list": { "type": "string" } },
+          "required": ["kind", "list"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "sub_code" } },
+          "required": ["kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "seq" },
+            "digits": { "type": "integer", "minimum": 0, "maximum": 255 }
+          },
+          "required": ["kind", "digits"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "field" },
+            "field": { "enum": ["type", "project", "year"] }
+          },
+          "required": ["kind", "field"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "free" }, "rule": { "$ref": "#/$defs/free_rule" } },
+          "required": ["kind", "rule"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "check" },
+            "method": { "enum": ["luhn", "mod11"] }
+          },
+          "required": ["kind", "method"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "free_rule": {
+      "type": "object",
+      "properties": {
+        "min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "max": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "chars": { "enum": ["letters", "digits", "both"] },
+        "regex": { "type": "string", "maxLength": 256 }
+      },
+      "required": ["min", "max", "chars"],
+      "additionalProperties": false
+    },
+    "code_list": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "codes": { "type": "array", "items": { "$ref": "#/$defs/code" } }
+      },
+      "required": ["name", "codes"],
+      "additionalProperties": false
+    },
+    "code": {
+      "type": "object",
+      "properties": {
+        "value": { "type": "string", "pattern": "^[A-Z0-9]{1,8}$" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "enum": ["active", "retired"] },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/code" } }
+      },
+      "required": ["value", "description"],
+      "additionalProperties": false
+    },
+    "record_type": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "name": { "type": "string" },
+        "prefix": { "type": "string" },
+        "has_file": { "type": "boolean" },
+        "revisions": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "scheme": { "type": "string" }
+      },
+      "required": ["key", "name", "prefix", "has_file", "revisions", "enabled", "scheme"],
+      "additionalProperties": false
+    }
+  }
+}

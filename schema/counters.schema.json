@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "counters.schema.json",
+  "title": "registry/counters.json",
+  "description": "The next internal record id and the last running number per counter key (spec 6.1).",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "next_id": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+    "counters": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    }
+  },
+  "required": ["schema_version", "next_id"],
+  "additionalProperties": false
+}

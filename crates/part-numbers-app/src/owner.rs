@@ -21,12 +21,13 @@ pub enum Access {
     ReadOnly { owner: String },
 }
 
-/// Reads `owner.json`, or `None` when there is none.
+/// Reads `owner.json`, or `None` when there is none. Like every registry file it goes through
+/// the size, `schema_version` and migration checks, so a newer owner file is refused.
 pub fn read_owner(host: &mut impl Host) -> Result<Option<String>, HostError> {
     let Some(bytes) = host.read_file(OWNER_FILE)? else {
         return Ok(None);
     };
-    let value: Value = serde_json::from_slice(&bytes).map_err(|e| HostError::invalid(OWNER_FILE, e))?;
+    let value: Value = part_numbers_core::registry::decode(OWNER_FILE, &bytes)?;
     let id = value["install_id"].as_str().unwrap_or_default();
     if !ids::is_install_id(id) {
         return Err(HostError::invalid(OWNER_FILE, "install_id is missing or malformed"));

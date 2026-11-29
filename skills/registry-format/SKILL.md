@@ -25,3 +25,8 @@ description: Read before changing any file the plugin reads or writes in the reg
   caches every file it loads or changes for the run. Go through `Store`, not `Host::read_file`.
 - Index buckets: FNV-1a of the pn mod 256, `index/00.json`..`index/ff.json`. Frozen.
 - Offline cache (§6.6): per-user key `recent_rows`, newest first, within 40 KiB.
+- Size limits: `MAX_RECORD_BYTES` (64 KiB) per record, checked by `check_record_size`; shards are
+  written with `encode_shard`, which turns an over-limit file into `ShardFull`. `Store::save_records`
+  checks everything before it writes any file.
+- Schemas in `schema/` are checked by `xtask/src/schema.rs`, which supports only the keywords it
+  lists. Add a fixture under `tests/fixtures/` for every new shape or refusal.

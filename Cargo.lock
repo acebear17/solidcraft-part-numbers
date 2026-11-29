@@ -355,6 +355,9 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "part-numbers-app",
+ "part-numbers-core",
+ "regex-lite",
+ "serde",
  "serde_json",
 ]
 

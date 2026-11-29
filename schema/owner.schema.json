@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "owner.schema.json",
+  "title": "registry/owner.json",
+  "description": "The install that owns the registry; every other install is read-only (spec 6.4).",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "install_id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "since_ms": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["schema_version", "install_id", "since_ms"],
+  "additionalProperties": false
+}

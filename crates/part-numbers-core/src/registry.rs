@@ -33,6 +33,10 @@ pub const MAX_RECORDS: u64 = 1_000_000;
 pub const INDEX_BUCKETS: u64 = 256;
 /// The host's whole-file limit (1 MiB). Larger files are refused on read and on write.
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
+/// Largest single record as JSON. A full shard averages about 2 KiB a record, so this does not
+/// make a shard fit; it stops one record (a very long history) from taking a shard over alone.
+/// Shards are checked as a whole when they are written ([`encode_shard`], spec §6.3).
+pub const MAX_RECORD_BYTES: usize = 64 * 1024;
 
 /// The shard holding record `id`.
 pub fn shard_of(id: RecordId) -> u64 {
@@ -236,6 +240,9 @@ impl IndexBucket {
         if let Some((pn, _)) = self.entries.iter().find(|(pn, _)| bucket_of(pn) != expected) {
             return Err(Error::bad_file(&file, format!("{pn:?} belongs in another bucket")));
         }
+        if let Some((pn, _)) = self.entries.iter().find(|(_, id)| **id >= MAX_RECORDS) {
+            return Err(Error::bad_file(&file, format!("{pn:?} points past the last record id")));
+        }
         Ok(())
     }
 }
@@ -316,6 +323,25 @@ pub fn encode<T: Serialize>(file: &str, value: &T) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Refuses a record over [`MAX_RECORD_BYTES`] before it goes into a shard.
+pub fn check_record_size(record: &Record) -> Result<()> {
+    let bytes = serde_json::to_vec(record).map_err(|e| Error::bad_file(&shard_path(shard_of(record.id)), e))?;
+    if bytes.len() > MAX_RECORD_BYTES {
+        return Err(Error::RecordTooLarge(record.pn.clone()));
+    }
+    Ok(())
+}
+
+/// Encodes a shard for writing. A shard over the host's limit is [`Error::ShardFull`]: the
+/// change that grew it is refused and the file on disk stays as it was (spec §6.3).
+pub fn encode_shard(shard: &Shard) -> Result<Vec<u8>> {
+    let file = shard_path(shard.shard);
+    encode(&file, shard).map_err(|e| match e {
+        Error::FileTooLarge(file) => Error::ShardFull(file),
+        other => other,
+    })
+}
+
 pub fn decode_config(bytes: &[u8]) -> Result<Config> {
     let config: Config = decode(CONFIG_FILE, bytes)?;
     config.check()?;
@@ -343,7 +369,7 @@ pub fn decode_bucket(bucket: u64, bytes: &[u8]) -> Result<IndexBucket> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::record::{SchemeRef, Supersession};
+    use crate::record::{MAX_TEXT, SchemeRef, Supersession};
 
     fn record(id: RecordId, pn: &str) -> Record {
         Record {
@@ -446,6 +472,154 @@ mod tests {
         assert!(matches!(newer, Err(Error::NewerFile { version: 2, .. })));
         let huge = vec![b' '; MAX_FILE_BYTES + 1];
         assert!(matches!(decode_config(&huge), Err(Error::FileTooLarge(_))));
+    }
+
+    #[test]
+    fn migrate_keeps_current_files_and_refuses_old_and_newer() {
+        let value = serde_json::json!({"schema_version": SCHEMA_VERSION});
+        assert_eq!(migrate("x.json", SCHEMA_VERSION, value.clone()), Ok(value));
+        assert!(matches!(migrate("x.json", 0, Value::Null), Err(Error::BadFile { .. })));
+        assert_eq!(
+            migrate("x.json", SCHEMA_VERSION + 1, Value::Null),
+            Err(Error::NewerFile {
+                file: "x.json".into(),
+                version: SCHEMA_VERSION + 1
+            })
+        );
+        // Every file shape goes through the same steps.
+        let current = encode(CONFIG_FILE, &Config::new()).unwrap();
+        let with_version = |v: u64| {
+            let mut value: Value = serde_json::from_slice(&current).unwrap();
+            value["schema_version"] = v.into();
+            value.to_string().into_bytes()
+        };
+        assert!(decode_config(&with_version(SCHEMA_VERSION)).is_ok());
+        assert!(matches!(decode_config(&with_version(0)), Err(Error::BadFile { .. })));
+        assert!(matches!(
+            decode_config(&with_version(7)),
+            Err(Error::NewerFile { version: 7, .. })
+        ));
+        for (v, newer) in [(0, false), (SCHEMA_VERSION, false), (7, true)] {
+            let shard = serde_json::json!({"schema_version": v, "shard": 0, "records": []}).to_string();
+            let bucket = serde_json::json!({"schema_version": v, "bucket": 0, "entries": {}}).to_string();
+            let counters = serde_json::json!({"schema_version": v, "next_id": 0}).to_string();
+            for result in [
+                decode_shard(0, shard.as_bytes()).map(|_| ()),
+                decode_bucket(0, bucket.as_bytes()).map(|_| ()),
+                decode_counters(counters.as_bytes()).map(|_| ()),
+            ] {
+                match v {
+                    SCHEMA_VERSION => assert_eq!(result, Ok(())),
+                    _ if newer => assert!(matches!(result, Err(Error::NewerFile { version: 7, .. }))),
+                    _ => assert!(matches!(result, Err(Error::BadFile { .. }))),
+                }
+            }
+        }
+    }
+
+    fn long_record(id: RecordId, description: usize, history: usize, note: usize) -> Record {
+        let mut r = record(id, &format!("PRT-{id:05}"));
+        r.segments = vec![r.pn.clone()];
+        r.description = Some("é".repeat(description));
+        let stamp = crate::record::Stamp {
+            at_ms: 1_764_288_000_000,
+            by: "ACME designer".into(),
+        };
+        for _ in 0..history {
+            r.log(crate::record::Action::Edited, &stamp, &"ü".repeat(note));
+        }
+        r
+    }
+
+    #[test]
+    fn a_typical_full_shard_fits() {
+        let mut shard = Shard::new(0);
+        for id in 0..SHARD_SIZE {
+            shard.put(long_record(id, 100, 5, 20));
+        }
+        let bytes = encode_shard(&shard).unwrap();
+        assert!(bytes.len() < MAX_FILE_BYTES / 2);
+        assert_eq!(decode_shard(0, &bytes).unwrap(), shard);
+    }
+
+    #[test]
+    fn a_worst_case_shard_is_refused_not_written() {
+        // Every record at the text limit with a long history: each one is allowed alone...
+        let mut shard = Shard::new(0);
+        for id in 0..SHARD_SIZE {
+            let r = long_record(id, MAX_TEXT, 5, MAX_TEXT);
+            check_record_size(&r).unwrap();
+            shard.put(r);
+        }
+        // ...but together they are over the host's limit, which is a clean error.
+        assert_eq!(
+            encode_shard(&shard),
+            Err(Error::ShardFull("records/000000-000499.json".into()))
+        );
+        // One record cannot grow without bound.
+        let huge = long_record(7, MAX_TEXT, 40, MAX_TEXT);
+        assert_eq!(check_record_size(&huge), Err(Error::RecordTooLarge("PRT-00007".into())));
+    }
+
+    #[test]
+    fn hostile_shards_and_buckets_are_errors() {
+        let good = |r: &Record| serde_json::to_value(r).unwrap();
+        let shard =
+            |records: Value| serde_json::json!({"schema_version": 1, "shard": 0, "records": records}).to_string();
+        let one = record(1, "PRT-00001");
+        let mut wrong_type = good(&one);
+        wrong_type["id"] = "1".into();
+        let mut negative = good(&one);
+        negative["id"] = (-1).into();
+        let mut broken = good(&one);
+        broken["segments"] = serde_json::json!(["PRT-", "00002"]);
+        let mut unknown_status = good(&one);
+        unknown_status["status"] = "lost".into();
+        let mut huge_id = good(&one);
+        huge_id["id"] = serde_json::json!(1e300);
+        let cases = [
+            shard(serde_json::json!({})),
+            shard(serde_json::json!([wrong_type])),
+            shard(serde_json::json!([negative])),
+            shard(serde_json::json!([huge_id])),
+            shard(serde_json::json!([broken])),
+            shard(serde_json::json!([unknown_status])),
+            // An id that belongs in another shard, ids out of order, a repeated id.
+            shard(serde_json::json!([good(&record(600, "PRT-00600"))])),
+            shard(serde_json::json!([good(&record(2, "PRT-00002")), good(&one)])),
+            shard(serde_json::json!([good(&one), good(&one)])),
+            serde_json::json!({"schema_version": 1, "shard": 1, "records": []}).to_string(),
+            serde_json::json!({"schema_version": 1, "shard": 1e300, "records": []}).to_string(),
+            // Deep nesting stops at the parser's recursion limit, not at the stack.
+            format!(
+                "{{\"schema_version\": 1, \"x\": {}{}}}",
+                "[".repeat(100_000),
+                "]".repeat(100_000)
+            ),
+        ];
+        for text in &cases {
+            assert!(decode_shard(0, text.as_bytes()).is_err(), "{text:.200}");
+        }
+
+        let pn = "PRT-00001";
+        let b = bucket_of(pn);
+        let bucket =
+            |entries: Value| serde_json::json!({"schema_version": 1, "bucket": b, "entries": entries}).to_string();
+        assert!(decode_bucket(b, bucket(serde_json::json!({pn: 1})).as_bytes()).is_ok());
+        for entries in [
+            serde_json::json!({pn: "1"}),
+            serde_json::json!({pn: -1}),
+            serde_json::json!({pn: 1.5}),
+            serde_json::json!({pn: MAX_RECORDS}),
+            serde_json::json!({pn: u64::MAX}),
+            serde_json::json!({pn: 1e300}),
+            serde_json::json!([pn, 1]),
+        ] {
+            assert!(
+                decode_bucket(b, bucket(entries.clone()).as_bytes()).is_err(),
+                "{entries}"
+            );
+        }
     }
 
     #[test]

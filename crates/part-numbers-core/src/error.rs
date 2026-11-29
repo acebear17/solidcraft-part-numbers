@@ -103,6 +103,10 @@ pub enum Error {
     DuplicateNumber(String),
     /// The host refused a registry read or write.
     Storage(String),
+    /// The record (by part number) is over `registry::MAX_RECORD_BYTES` as JSON.
+    RecordTooLarge(String),
+    /// Saving would make this shard file larger than the host's limit; nothing was written.
+    ShardFull(String),
 }
 
 impl Error {

@@ -100,7 +100,9 @@ impl<'h, H: Host> Store<'h, H> {
         self.config.as_ref().ok_or_else(|| Error::Storage("config.json".into()))
     }
 
+    /// Writes `config.json`. An unreadable or newer file on disk is an error, not overwritten.
     pub fn save_config(&mut self, config: Config) -> Result<(), Error> {
+        self.config()?;
         config.check()?;
         let bytes = reg::encode(CONFIG_FILE, &config)?;
         self.write(CONFIG_FILE, &bytes)?;
@@ -183,21 +185,35 @@ impl<'h, H: Host> Store<'h, H> {
 
     /// Stores new or changed records and their index entries, refusing a part number another
     /// record already has. Writes every touched shard and bucket once.
+    ///
+    /// Size limits (spec §6.3) come before any write: a record over [`reg::MAX_RECORD_BYTES`]
+    /// is refused before the caches change, and a shard or bucket that would pass the host's
+    /// file limit refuses the whole save with nothing written.
     pub fn save_records(&mut self, records: &[Record]) -> Result<(), Error> {
+        for record in records {
+            reg::record_path(record.id)?;
+            reg::check_record_size(record)?;
+        }
         let mut shards = BTreeSet::new();
         let mut buckets = BTreeSet::new();
         for record in records {
-            reg::record_path(record.id)?;
             let shard = reg::shard_of(record.id);
             let bucket = reg::bucket_of(&record.pn);
             let owner = self.with_bucket(bucket, |b| b.entries.get(&record.pn).copied())?;
-            if owner.is_some_and(|id| id != record.id) {
-                return Err(Error::DuplicateNumber(record.pn.clone()));
+            if let Some(owner) = owner.filter(|id| *id != record.id) {
+                // A stale entry (its record is missing or renumbered) is replaced: `find` ignores it.
+                if self.record(owner)?.is_some_and(|r| r.pn == record.pn) {
+                    return Err(Error::DuplicateNumber(record.pn.clone()));
+                }
             }
             let old_pn = self.with_shard(shard, |s| s.get(record.id).map(|r| r.pn.clone()))?;
             if let Some(old) = old_pn.filter(|old| *old != record.pn) {
                 let old_bucket = reg::bucket_of(&old);
-                self.with_bucket(old_bucket, |b| b.entries.remove(&old))?;
+                self.with_bucket(old_bucket, |b| {
+                    if b.entries.get(&old) == Some(&record.id) {
+                        b.entries.remove(&old);
+                    }
+                })?;
                 buckets.insert(old_bucket);
             }
             self.with_bucket(bucket, |b| b.entries.insert(record.pn.clone(), record.id))?;
@@ -205,15 +221,20 @@ impl<'h, H: Host> Store<'h, H> {
             shards.insert(shard);
             buckets.insert(bucket);
         }
+        let mut files = Vec::new();
         for shard in shards {
-            let path = reg::shard_path(shard);
-            let bytes = self.with_shard(shard, |s| reg::encode(&path, s))??;
-            self.write(&path, &bytes)?;
+            files.push((
+                reg::shard_path(shard),
+                self.with_shard(shard, |s| reg::encode_shard(s))??,
+            ));
         }
         for bucket in buckets {
             let path = reg::index_path(bucket);
             let bytes = self.with_bucket(bucket, |b| reg::encode(&path, b))??;
-            self.write(&path, &bytes)?;
+            files.push((path, bytes));
+        }
+        for (path, bytes) in &files {
+            self.write(path, bytes)?;
         }
         Ok(())
     }
@@ -256,9 +277,10 @@ impl<H: Host> Lookup for Store<'_, H> {
 impl From<Error> for HostError {
     fn from(e: Error) -> Self {
         match &e {
-            Error::BadFile { file, .. } | Error::NewerFile { file, .. } | Error::FileTooLarge(file) => {
-                HostError::invalid(file, e.to_string())
-            }
+            Error::BadFile { file, .. }
+            | Error::NewerFile { file, .. }
+            | Error::FileTooLarge(file)
+            | Error::ShardFull(file) => HostError::invalid(file, e.to_string()),
             Error::Storage(_) => HostError::Other(e.to_string()),
             _ => HostError::invalid("request", e.to_string()),
         }
@@ -362,6 +384,124 @@ mod tests {
         let e = store.record(3).unwrap_err();
         assert!(matches!(e, Error::Storage(_)));
         assert!(matches!(store.error(e), HostError::PermissionDenied(_)));
+    }
+
+    #[test]
+    fn hostile_registry_files_are_errors_not_panics() {
+        let deep = format!(
+            "{{\"schema_version\": 1, \"x\": {}{}}}",
+            "[".repeat(100_000),
+            "]".repeat(100_000)
+        );
+        let bucket = reg::index_path(reg::bucket_of("PRT-00001"));
+        let cases: Vec<(String, Vec<u8>)> = vec![
+            (
+                reg::shard_path(0),
+                b"{\"schema_version\": 0, \"shard\": 0, \"records\": []}".to_vec(),
+            ),
+            (
+                reg::shard_path(0),
+                b"{\"schema_version\": 1, \"shard\": 0, \"records\": {}}".to_vec(),
+            ),
+            (reg::shard_path(0), deep.clone().into_bytes()),
+            (reg::shard_path(0), vec![0xff, 0xfe, 0x00]),
+            (
+                bucket.clone(),
+                b"{\"schema_version\": 2, \"bucket\": 0, \"entries\": {}}".to_vec(),
+            ),
+            (bucket.clone(), deep.into_bytes()),
+            (bucket, vec![b'['; reg::MAX_FILE_BYTES + 1]),
+        ];
+        for (path, bytes) in cases {
+            let mut host = FakeHost::new();
+            host.files.insert(path.clone(), bytes);
+            let mut store = Store::new(&mut host);
+            let read = store.find("PRT-00001").and_then(|_| store.record(1));
+            assert!(read.is_err(), "{path}");
+            assert!(store.save_records(&[record(1, "PRT-00001")]).is_err(), "{path}");
+            drop(store);
+            assert!(host.pending.is_empty(), "{path}");
+        }
+    }
+
+    #[test]
+    fn config_on_disk_is_never_clobbered() {
+        for bytes in [&b"{\"schema_version\": 2}"[..], b"{\"schema_version\": 0}", b"[1, 2"] {
+            let mut host = FakeHost::new();
+            host.files.insert(CONFIG_FILE.into(), bytes.to_vec());
+            let mut store = Store::new(&mut host);
+            assert!(store.config().is_err());
+            assert!(store.save_config(Config::new()).is_err());
+            drop(store);
+            assert!(host.pending.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_stale_index_entry_is_ignored_and_replaced() {
+        let mut host = FakeHost::new();
+        let pn = "PRT-00001";
+        let mut stale = IndexBucket::new(reg::bucket_of(pn));
+        stale.entries.insert(pn.into(), 42);
+        let bytes = reg::encode(&reg::index_path(stale.bucket), &stale).unwrap();
+        host.files.insert(reg::index_path(stale.bucket), bytes);
+        {
+            let mut store = Store::new(&mut host);
+            // The entry points to a record that does not exist.
+            assert_eq!(store.find(pn).unwrap(), None);
+            store.save_records(&[record(1, pn)]).unwrap();
+            assert_eq!(store.find(pn).unwrap().map(|r| r.id), Some(1));
+        }
+        commit(&mut host);
+        let mut store = Store::new(&mut host);
+        assert_eq!(store.find(pn).unwrap().map(|r| r.id), Some(1));
+        // A live record still keeps its number.
+        assert_eq!(
+            store.save_records(&[record(2, pn)]),
+            Err(Error::DuplicateNumber(pn.into()))
+        );
+    }
+
+    #[test]
+    fn renumbering_moves_the_index_entry() {
+        let mut host = FakeHost::new();
+        let mut store = Store::new(&mut host);
+        store.save_records(&[record(1, "PRT-00001")]).unwrap();
+        store.save_records(&[record(1, "PRT-00009")]).unwrap();
+        assert_eq!(store.find("PRT-00001").unwrap(), None);
+        assert_eq!(store.find("PRT-00009").unwrap().map(|r| r.id), Some(1));
+        // The old number is free again.
+        store.save_records(&[record(2, "PRT-00001")]).unwrap();
+    }
+
+    #[test]
+    fn oversized_records_and_shards_write_nothing() {
+        use part_numbers_core::record::{Action, MAX_TEXT, Stamp};
+        let stamp = Stamp {
+            at_ms: 1_764_288_000_000,
+            by: "ACME designer".into(),
+        };
+        let long = |id: RecordId, history: usize| {
+            let mut r = record(id, &format!("PRT-{id:05}"));
+            r.description = Some("é".repeat(MAX_TEXT));
+            for _ in 0..history {
+                r.log(Action::Edited, &stamp, &"ü".repeat(MAX_TEXT));
+            }
+            r
+        };
+        let mut host = FakeHost::new();
+        let mut store = Store::new(&mut host);
+        assert_eq!(
+            store.save_records(&[record(0, "PRT-00000"), long(1, 40)]),
+            Err(Error::RecordTooLarge("PRT-00001".into()))
+        );
+        // Each record fits alone; the shard does not.
+        let worst: Vec<_> = (0..reg::SHARD_SIZE).map(|id| long(id, 5)).collect();
+        let e = store.save_records(&worst).unwrap_err();
+        assert_eq!(e, Error::ShardFull(reg::shard_path(0)));
+        assert!(matches!(store.error(e), HostError::InvalidInput { .. }));
+        drop(store);
+        assert!(host.pending.is_empty());
     }
 
     #[test]

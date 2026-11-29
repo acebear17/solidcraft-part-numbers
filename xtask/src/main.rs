@@ -2,6 +2,7 @@
 //!
 //! Every failure says what to run or change to fix it.
 
+mod schema;
 mod zip;
 
 use part_numbers_app::{Effect, entries};
@@ -163,6 +164,7 @@ fn ci() -> Result {
 
     step("registry JSON: schemas and fixtures");
     check_json_files()?;
+    schema::check_registry_json()?;
 
     step("component build");
     build_component()?;

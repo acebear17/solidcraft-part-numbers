@@ -4,6 +4,7 @@ use super::{Effect, EntrySpec};
 use crate::host::{Cell, Datum, Host, HostError};
 use crate::owner::{self, Access};
 use crate::ui::STATUS_BIND;
+use part_numbers_core::registry as reg;
 use part_numbers_core::strings as s;
 use serde_json::{Value, json};
 
@@ -97,6 +98,13 @@ fn set_up(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
     let id = owner::ensure_install_id(host, name)?;
     let now = host.now_ms();
     owner::write_owner(host, &id, now)?;
+    // A new registry gets the default settings; an existing config.json must be one we can read.
+    match host.read_file(reg::CONFIG_FILE)? {
+        Some(bytes) => {
+            reg::decode_config(&bytes)?;
+        }
+        None => host.write_file(reg::CONFIG_FILE, &reg::encode(reg::CONFIG_FILE, &reg::Config::new())?)?,
+    }
     let access = Access::Owner;
     host.set_panel(status_rows(&access, Some(name)))?;
     host.show_panel(true)?;

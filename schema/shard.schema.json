@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "shard.schema.json",
+  "title": "registry/records/NNNNNN-NNNNNN.json",
+  "description": "One shard of up to 500 records, by internal id (spec 6.1, 6.3).",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "shard": { "type": "integer", "minimum": 0, "maximum": 1999 },
+    "records": { "type": "array", "items": { "$ref": "#/$defs/record" } }
+  },
+  "required": ["schema_version", "shard", "records"],
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer", "minimum": 0, "maximum": 999999 },
+        "pn": { "type": "string", "minLength": 1 },
+        "type": { "type": "string" },
+        "scheme": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+          },
+          "required": ["name", "version"],
+          "additionalProperties": false
+        },
+        "segments": { "type": "array", "items": { "type": "string" } },
+        "description": { "type": "string" },
+        "project": { "type": "string" },
+        "revision": { "type": "string" },
+        "status": { "enum": ["active", "superseded", "obsolete", "void"] },
+        "manufacturer": { "type": "string" },
+        "mpn": { "type": "string" },
+        "supplier": { "type": "string" },
+        "file_ref": { "type": "string" },
+        "supersession": {
+          "type": "object",
+          "properties": {
+            "supersedes": { "type": "array", "items": { "$ref": "#/$defs/link" } },
+            "superseded_by": { "type": "array", "items": { "$ref": "#/$defs/link" } }
+          },
+          "additionalProperties": false
+        },
+        "history": { "type": "array", "items": { "$ref": "#/$defs/history_entry" } }
+      },
+      "required": ["id", "pn", "type", "scheme", "segments", "status"],
+      "additionalProperties": false
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer", "minimum": 0, "maximum": 999999 },
+        "interchangeability": { "enum": ["two_way", "one_way", "none"] },
+        "reason": { "type": "string" },
+        "at_ms": { "type": "integer", "minimum": 0 },
+        "by": { "type": "string" },
+        "use_old_stock_first": { "type": "boolean" }
+      },
+      "required": ["id", "interchangeability", "reason", "at_ms", "by"],
+      "additionalProperties": false
+    },
+    "history_entry": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": [
+            "issued",
+            "edited",
+            "revised",
+            "released",
+            "superseded",
+            "supersedes",
+            "obsoleted",
+            "voided"
+          ]
+        },
+        "at_ms": { "type": "integer", "minimum": 0 },
+        "by": { "type": "string" },
+        "note": { "type": "string" }
+      },
+      "required": ["action", "at_ms", "by"],
+      "additionalProperties": false
+    }
+  }
+}

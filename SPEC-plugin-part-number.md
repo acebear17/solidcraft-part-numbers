@@ -210,6 +210,8 @@ All filenames are computable, because plugins cannot list folders.
 - Internal ids start at 0, are never reused and stop below 1,000,000 (six-digit shard names). `counters.json` holds `next_id`.
 
 - Every file stays well under the 1 MiB plugin read/write limit.
+- Size limits: one record is at most 64 KiB as JSON (a very long history is refused with a clear error). A full shard of typical records is about half the limit; a change that would take a shard or index bucket past 1 MiB is refused as a whole and nothing is written.
+- Fixtures in `tests/fixtures/` (small, corrupted, old schema version) and a generated 2,000-record registry are checked against `schema/` by `cargo xtask ci`. Setting up a registry also writes the default `config.json` when it has none.
 - Format documented as a published **JSON Schema** in the repo (Q43), with a schema version field in every file.
 
 ### 6.4 Single-workstation mode (Q30, Q36) — launch mode

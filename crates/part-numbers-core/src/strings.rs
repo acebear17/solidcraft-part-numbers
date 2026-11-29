@@ -143,6 +143,12 @@ impl core::fmt::Display for crate::error::Error {
             E::RegistryFull => f.write_str("the registry is full (one million records)"),
             E::DuplicateNumber(pn) => write!(f, "{pn} is already in the registry"),
             E::Storage(e) => write!(f, "the registry folder could not be used: {e}"),
+            // Stage 3
+            E::RecordTooLarge(pn) => write!(f, "{pn} is larger than 64 KiB and cannot be saved"),
+            E::ShardFull(file) => write!(
+                f,
+                "registry file {file} would be larger than 1 MiB, so the change was not saved"
+            ),
         }
     }
 }
