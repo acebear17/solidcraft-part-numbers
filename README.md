@@ -9,6 +9,8 @@ The design is in [SPEC-plugin-part-number.md](SPEC-plugin-part-number.md); §14 
 still open. The plugin has a docked **Records** panel for searching and filtering the registry, checking the open design and
 viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
 void them, and to import and export CSV and BOMs.
+To copy a number, select the record and copy it from the **Number** field on the **Record**
+tab (SolidCraft gives plugins no clipboard, so there is no Copy button).
 
 ### Sharing a registry
 
