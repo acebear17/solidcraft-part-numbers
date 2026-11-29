@@ -13,48 +13,80 @@ use part_numbers_core::strings as s;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const SHARD: &str = "records/000000-000499.json";
+// Inside cfg(test), so the helpers may unwrap.
+#[cfg(test)]
+mod helpers {
+    use super::*;
 
-/// The report lines of a check that ran.
-fn check(host: &mut FakeHost) -> (bool, Vec<String>) {
-    let reply = host.run("check-registry", json!({}));
-    assert!(reply.is_ok(), "{reply:?}");
-    let reply = reply.unwrap_or_default();
-    let lines = reply["problems"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|l| l.as_str().unwrap_or_default().to_owned())
-        .collect();
-    (reply["ok"] == json!(true), lines)
-}
+    pub const SHARD: &str = "records/000000-000499.json";
 
-fn reason(err: HostError) -> String {
-    match err {
-        HostError::InvalidInput { reason, .. } => reason,
-        other => format!("not an input error: {other:?}"),
+    /// The report lines of a check that ran.
+    pub fn check(host: &mut FakeHost) -> (bool, Vec<String>) {
+        let reply = host.run("check-registry", json!({}));
+        assert!(reply.is_ok(), "{reply:?}");
+        let reply = reply.unwrap_or_default();
+        let lines = reply["problems"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|l| l.as_str().unwrap_or_default().to_owned())
+            .collect();
+        (reply["ok"] == json!(true), lines)
+    }
+
+    pub fn reason(err: HostError) -> String {
+        match err {
+            HostError::InvalidInput { reason, .. } => reason,
+            other => format!("not an input error: {other:?}"),
+        }
+    }
+
+    pub fn put_json(host: &mut FakeHost, path: &str, value: &Value) {
+        host.files.insert(path.into(), serde_json::to_vec(value).unwrap());
+    }
+
+    /// Changes the ACME shard and returns the changed host.
+    pub fn edit_shard(edit: impl FnOnce(&mut Vec<Value>)) -> FakeHost {
+        let mut host = acme_host();
+        let mut shard = host.file_json(SHARD).unwrap();
+        edit(shard["records"].as_array_mut().unwrap());
+        put_json(&mut host, SHARD, &shard);
+        host
+    }
+
+    pub fn pn(host: &FakeHost, i: usize) -> String {
+        host.file_json(SHARD).unwrap()["records"][i]["pn"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    /// A shared registry: the owner has a record and one member has assigned one in slot 1.
+    pub fn shared() -> (FakeHost, BTreeMap<String, Value>, BTreeMap<String, Value>) {
+        let mut host = FakeHost::new();
+        host.run("set-up", json!({"display_name": "ACME office"})).unwrap();
+        host.design_token = json!("design-1");
+        host.replies.insert("document.inspect".into(), json!({"metadata": {}}));
+        host.run("assign", json!({})).unwrap();
+        host.run("share-registry", json!({"share": 50})).unwrap();
+        let owner_user = std::mem::take(&mut host.user);
+        host.run("set-display-name", json!({"display_name": "ACME bench"}))
+            .unwrap();
+        let id = host.run("install-id", json!({})).unwrap()["install_id"].clone();
+        let member_user = std::mem::replace(&mut host.user, owner_user);
+        host.run(
+            "add-member",
+            json!({"install_id": id, "name": "ACME bench", "share": 10}),
+        )
+        .unwrap();
+        let owner_user = std::mem::replace(&mut host.user, member_user);
+        host.design_token = json!("design-2");
+        assert_eq!(host.run("assign", json!({})).unwrap()["pn"], "PRT-50000");
+        let member_user = std::mem::take(&mut host.user);
+        (host, owner_user, member_user)
     }
 }
-
-fn put_json(host: &mut FakeHost, path: &str, value: &Value) {
-    host.files.insert(path.into(), serde_json::to_vec(value).unwrap());
-}
-
-/// Changes the ACME shard and returns the changed host.
-fn edit_shard(edit: impl FnOnce(&mut Vec<Value>)) -> FakeHost {
-    let mut host = acme_host();
-    let mut shard = host.file_json(SHARD).unwrap();
-    edit(shard["records"].as_array_mut().unwrap());
-    put_json(&mut host, SHARD, &shard);
-    host
-}
-
-fn pn(host: &FakeHost, i: usize) -> String {
-    host.file_json(SHARD).unwrap()["records"][i]["pn"]
-        .as_str()
-        .unwrap()
-        .to_owned()
-}
+use helpers::*;
 
 #[test]
 fn the_acme_registry_looks_fine_and_nothing_is_written() {
@@ -180,31 +212,6 @@ fn a_bad_config_is_named_and_the_records_are_still_checked() {
     assert!(!ok);
     assert!(lines[0].starts_with("config.json: cannot be read ("), "{lines:?}");
     assert_eq!(lines.len(), 1, "{lines:?}");
-}
-
-/// A shared registry: the owner has a record and one member has assigned one in slot 1.
-fn shared() -> (FakeHost, BTreeMap<String, Value>, BTreeMap<String, Value>) {
-    let mut host = FakeHost::new();
-    host.run("set-up", json!({"display_name": "ACME office"})).unwrap();
-    host.design_token = json!("design-1");
-    host.replies.insert("document.inspect".into(), json!({"metadata": {}}));
-    host.run("assign", json!({})).unwrap();
-    host.run("share-registry", json!({"share": 50})).unwrap();
-    let owner_user = std::mem::take(&mut host.user);
-    host.run("set-display-name", json!({"display_name": "ACME bench"}))
-        .unwrap();
-    let id = host.run("install-id", json!({})).unwrap()["install_id"].clone();
-    let member_user = std::mem::replace(&mut host.user, owner_user);
-    host.run(
-        "add-member",
-        json!({"install_id": id, "name": "ACME bench", "share": 10}),
-    )
-    .unwrap();
-    let owner_user = std::mem::replace(&mut host.user, member_user);
-    host.design_token = json!("design-2");
-    assert_eq!(host.run("assign", json!({})).unwrap()["pn"], "PRT-50000");
-    let member_user = std::mem::take(&mut host.user);
-    (host, owner_user, member_user)
 }
 
 #[test]
