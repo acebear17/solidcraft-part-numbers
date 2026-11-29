@@ -18,6 +18,7 @@
   "runtime": {
     "module": "part-numbers.wasm",
     "commands": [
+      "plugin.preview",
       "document.inspect",
       "component.list",
       "component.metadata",
@@ -31,7 +32,7 @@
     "entries": [
       {
         "name": "refresh",
-        "effect": "read",
+        "effect": "edit",
         "slots": [
           {
             "kind": "menu",
@@ -656,7 +657,7 @@
       },
       {
         "name": "check-design",
-        "effect": "read",
+        "effect": "edit",
         "slots": [
           {
             "kind": "menu",
@@ -847,7 +848,7 @@
       },
       {
         "name": "check-registry",
-        "effect": "read",
+        "effect": "edit",
         "slots": [
           {
             "kind": "menu",

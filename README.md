@@ -34,8 +34,9 @@ index files those records belong in, changes nothing, and lists damaged files, r
 counters that fell behind and broken replacement links or index entries. Any computer can run
 it, including read-only ones. One run checks about 300 records in full; a larger registry gets a
 partial report that says which part was skipped, and past 100 problems the last line says how many there are in all. The
-**Last check** table under the button shows the first lines until the panel next updates; the
-run window lists the whole report. See spec §9.2.
+**Last check** table under the button shows the first lines until the panel next updates, the
+status bar says how many problems were found, and **Help > Messages** lists the whole report.
+No result window opens. See spec §9.2.
 
 ## Install
 

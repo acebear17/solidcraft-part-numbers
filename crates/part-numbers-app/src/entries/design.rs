@@ -5,7 +5,7 @@
 use super::panel::{self, Known};
 use super::records::{DesignInfo, design_info, plugin_data, text};
 use super::{Effect, EntrySpec};
-use crate::host::{Host, HostError};
+use crate::host::{Host, HostError, Level};
 use crate::owner::{self, Access};
 use crate::store::Store;
 use part_numbers_core::record::{Record, RecordId, Status};
@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 pub const ENTRIES: &[EntrySpec] = &[
     EntrySpec {
         name: "check-design",
-        effect: Effect::Read,
+        effect: Effect::Edit,
     },
     EntrySpec {
         name: "fix-from-registry",
@@ -284,10 +284,14 @@ pub(super) fn part_rows<H: Host>(store: &mut Store<'_, H>, registry: bool) -> Ve
     rows
 }
 
-/// Read entry: what is wrong between the open design and its registry record (§7.1). Works on a
-/// read-only install too, since it only reads. Shows the result on the This design tab; every
-/// other panel update checks the design again.
+/// Edit entry that changes nothing in the design: what is wrong between the open design and its
+/// registry record (§7.1). Works on a read-only install too, since it only reads. Shows the result
+/// on the This design tab and a one-line summary in the status bar, never a result window;
+/// every other panel update checks the design again.
 fn check_design(host: &mut impl Host, _params: &Value) -> Result<Value, HostError> {
+    if panel::previewing(host)? {
+        return Ok(Value::Null);
+    }
     if owner::access(host)? == Access::NotSetUp {
         return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP));
     }
@@ -302,6 +306,17 @@ fn check_design(host: &mut impl Host, _params: &Value) -> Result<Value, HostErro
             ..Known::default()
         },
     )?;
+    let host = store.host();
+    host.show_panel(true)?;
+    // The status bar shows the last warning logged, so the summary goes last.
+    if outcome.warnings.is_empty() {
+        host.log(Level::Info, s::CHECK_DESIGN_FINE);
+    } else {
+        for warning in &outcome.warnings {
+            host.log(Level::Warn, warning["message"].as_str().unwrap_or_default());
+        }
+        host.log(Level::Warn, &s::check_design_summary(outcome.warnings.len()));
+    }
     let record = outcome.record.as_ref();
     Ok(json!({
         "pn": outcome.pn,

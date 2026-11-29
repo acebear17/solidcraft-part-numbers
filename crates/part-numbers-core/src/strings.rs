@@ -121,6 +121,7 @@ pub fn took_over(owner: &str) -> String {
 }
 
 pub const CHECK_NO_NUMBER: &str = "This design has no part number";
+pub const CHECK_DESIGN_FINE: &str = "This design matches the registry.";
 pub const CHECK_NOT_LINKED: &str = "This design's part number is not linked to the registry; use Assign number";
 
 pub fn check_unknown(pn: &str) -> String {
@@ -593,11 +594,23 @@ pub fn check_not_indexed(file: &str, pn: &str) -> String {
     format!("{pn}: missing from {file}")
 }
 
-/// The Last check table's final row when the report has more lines than the table shows. A run
-/// started from the panel opens SolidCraft's run window, which lists the whole report.
+/// The Last check table's final row when the report has more lines than the table shows. The
+/// whole report goes to SolidCraft's Messages log.
 pub fn check_table_more(more: usize) -> String {
     let lines = if more == 1 { "line" } else { "lines" };
-    format!("{more} more {lines}; the run window lists the full report.")
+    format!("{more} more {lines}; Help > Messages lists the full report.")
+}
+
+/// The last log line of a check that found problems: the status bar shows it after the run.
+pub fn check_registry_summary(problems: usize) -> String {
+    let word = if problems == 1 { "problem" } else { "problems" };
+    format!("{problems} {word} in the registry; see Last check on the Settings tab.")
+}
+
+/// The last log line of Check design when the design does not match the registry.
+pub fn check_design_summary(problems: usize) -> String {
+    let word = if problems == 1 { "problem" } else { "problems" };
+    format!("{problems} {word} with this design; see the This design tab.")
 }
 
 /// The last report line when the list was cut short.

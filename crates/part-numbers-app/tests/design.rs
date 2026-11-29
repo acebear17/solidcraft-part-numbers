@@ -80,8 +80,8 @@ fn a_numbered_design_has_no_warnings() {
     assert_eq!(reply["pn"], pns[0]);
     assert_eq!(reply["status"], "active");
     assert!(codes(&reply).is_empty(), "{reply}");
-    // Only reads: the design, then its component list.
-    let read = ["document.inspect", "component.list"];
+    // Only reads: whether it is a preview, the design, then its component list.
+    let read = ["plugin.preview", "document.inspect", "component.list"];
     assert!(
         host.commands.iter().all(|(c, _)| read.contains(&c.as_str())),
         "{:?}",
@@ -215,7 +215,9 @@ fn with_no_design_open_the_tab_says_so_and_reads_nothing() {
     host.commands.clear();
     ok(host.run("refresh", json!({})));
     assert_eq!(design_row(&host, s::COLUMN_ITEM), [s::DESIGN_NONE_OPEN]);
-    assert!(host.commands.is_empty(), "{:?}", host.commands);
+    // Only the preview question; no design command.
+    let commands: Vec<&str> = host.commands.iter().map(|(c, _)| c.as_str()).collect();
+    assert_eq!(commands, ["plugin.preview"]);
 }
 
 #[test]
@@ -375,5 +377,25 @@ fn offline_the_components_tab_lists_numbers_without_checking() {
     assert_eq!(
         part_rows(&host),
         [["Bracket".to_owned(), "ACME-7".to_owned(), "C".to_owned(), String::new()]]
+    );
+}
+
+#[test]
+fn check_design_opens_the_panel_and_logs_a_summary_last() {
+    let (mut host, pns) = registry();
+    open_numbered(&mut host, &pns[0], "01");
+    check(&mut host);
+    assert!(host.panel_visible);
+    assert_eq!(host.logs.last().map(|(_, l)| l.as_str()), Some(s::CHECK_DESIGN_FINE));
+
+    host.run("revise", json!({"pn": pns[0]})).unwrap();
+    open_numbered(&mut host, &pns[0], "01");
+    host.logs.clear();
+    let reply = check(&mut host);
+    let message = reply["warnings"][0]["message"].as_str().unwrap_or("").to_owned();
+    assert!(host.logs.iter().any(|(_, l)| *l == message), "{:?}", host.logs);
+    assert_eq!(
+        host.logs.last().map(|(_, l)| l.clone()),
+        Some(s::check_design_summary(1))
     );
 }

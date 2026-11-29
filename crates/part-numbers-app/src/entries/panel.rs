@@ -1,7 +1,7 @@
 //! Panel entries (Stage 5, §9): search, selection and the offline view.
 //!
 //! [`render`] fills every table and form of the docked panel from the registry. It only reads,
-//! so `refresh` (a read entry) uses it too. When the registry folder cannot be read, it shows the
+//! so `refresh` uses it too. When the registry folder cannot be read, it shows the
 //! per-user cache of recently used rows read-only with an Offline badge (§6.6), or "Registry
 //! unreachable" when nothing is cached.
 
@@ -99,6 +99,14 @@ pub struct Shown {
     pub type_name: Option<String>,
     /// Status-table warnings for members close to the end of their share.
     pub warnings: Vec<String>,
+}
+
+/// True while the host runs the entry as a dialog's live preview (`plugin.preview`). The checks
+/// and Refresh panel only report, so they do nothing then: the preview has no registry folder
+/// and its panel and log are dropped.
+pub fn previewing(host: &mut impl Host) -> Result<bool, HostError> {
+    let reply = host.command("plugin.preview", &serde_json::json!({}))?;
+    Ok(reply["preview"].as_bool() == Some(true))
 }
 
 /// True when an error means the registry folder cannot be reached, not that a file in it is bad.

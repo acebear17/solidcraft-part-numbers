@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 pub const ENTRIES: &[EntrySpec] = &[
     EntrySpec {
         name: "refresh",
-        effect: Effect::Read,
+        effect: Effect::Edit,
     },
     EntrySpec {
         name: "set-up",
@@ -28,9 +28,13 @@ pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<V
     })
 }
 
-/// Read entry: shows whether the registry is set up, who owns it and the registry tab, and opens
-/// the panel (the Manage tab's Records button runs this).
+/// Edit entry that changes nothing in the design: shows whether the registry is set up, who owns
+/// it and the registry tab, and opens the panel (the Manage tab's Records button runs this). An
+/// edit entry so SolidCraft shows no result window (spec §9.2).
 fn refresh(host: &mut impl Host) -> Result<Value, HostError> {
+    if panel::previewing(host)? {
+        return Ok(Value::Null);
+    }
     let mut store = Store::new(host);
     let shown = panel::render(&mut store, Known::default())?;
     store.host().show_panel(true)?;

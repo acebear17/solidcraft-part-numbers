@@ -439,7 +439,7 @@ fn every_problem_shows_on_the_settings_tab() {
     assert_eq!(shown(&host), lines);
 }
 
-/// A report too long for the table, all of it in the run's result.
+/// A report too long for the table, all of it in the run's result and the Messages log.
 fn long_report() -> (FakeHost, Vec<String>) {
     let mut host = edit_shard(|records| {
         let link = records[0]["supersession"]["superseded_by"][0].clone();
@@ -484,4 +484,31 @@ fn a_second_check_leaves_no_line_from_the_first() {
         assert_eq!(host.panel_text(&format!("{bind}/{i}/line")), Some(""), "row {i}");
     }
     assert_eq!(host.panel_text(&format!("{bind}/{TABLE_ROWS}/line")), None);
+}
+
+#[test]
+fn a_preview_checks_nothing() {
+    for entry in ["check-registry", "check-design", "refresh"] {
+        let mut host = acme_host();
+        host.replies.insert("plugin.preview".into(), json!({"preview": true}));
+        assert_eq!(host.run(entry, json!({})).unwrap(), Value::Null, "{entry}");
+        let asked: Vec<&str> = host.commands.iter().map(|(c, _)| c.as_str()).collect();
+        assert_eq!(asked, ["plugin.preview"], "{entry}");
+        assert!(host.logs.is_empty(), "{entry}: {:?}", host.logs);
+        assert!(!host.panel_visible, "{entry}");
+    }
+}
+
+#[test]
+fn a_check_opens_the_panel_and_its_summary_is_logged_last() {
+    let mut host = acme_host();
+    check(&mut host);
+    assert!(host.panel_visible);
+
+    let (host, lines) = long_report();
+    assert!(host.panel_visible);
+    let last = host.logs.last().cloned();
+    assert_eq!(last, Some((Level::Warn, s::check_registry_summary(lines.len()))));
+    // The whole report is in the Messages log too.
+    assert!(host.logs.iter().any(|(_, l)| *l == lines.join("\n")));
 }

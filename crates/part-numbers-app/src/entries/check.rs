@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 
 pub const ENTRIES: &[EntrySpec] = &[EntrySpec {
     name: "check-registry",
-    effect: Effect::Read,
+    effect: Effect::Edit,
 }];
 
 pub fn run(host: &mut impl Host, entry: &str, _params: &Value) -> Option<Result<Value, HostError>> {
@@ -24,8 +24,13 @@ pub fn run(host: &mut impl Host, entry: &str, _params: &Value) -> Option<Result<
     })
 }
 
-/// Read entry: owner, member and read-only installs can all check the registry.
+/// Edit entry that changes nothing in the design, so SolidCraft shows no result window: the
+/// report goes to the Last check table and the Messages log, and a one-line summary to the status
+/// bar. Owner, member and read-only installs can all check the registry.
 fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
+    if panel::previewing(host)? {
+        return Ok(Value::Null);
+    }
     match owner::access(host) {
         Ok(Access::NotSetUp) => return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
         Ok(_) => {}
@@ -41,10 +46,16 @@ fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
     })?;
     let problems = check::check(&scan);
     let lines = check::report(&problems);
-    // One log call and one panel update: every host call counts against the entry's budget.
-    let level = if problems.is_empty() { Level::Info } else { Level::Warn };
-    host.log(level, &lines.join("\n"));
+    // Few calls after the scan: every host call counts against the entry's budget. The status
+    // bar shows the last warning logged, so the summary goes last.
+    if problems.is_empty() {
+        host.log(Level::Info, &lines.join("\n"));
+    } else {
+        host.log(Level::Warn, &lines.join("\n"));
+        host.log(Level::Warn, &s::check_registry_summary(problems.len()));
+    }
     host.update_panel(result_cells(&lines))?;
+    host.show_panel(true)?;
     Ok(json!({ "ok": problems.is_empty(), "problems": lines }))
 }
 
@@ -52,7 +63,7 @@ fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
 pub const TABLE_ROWS: usize = 6;
 
 /// The Settings tab's Last check table: the report's first lines, and when they do not all fit,
-/// a last row saying how many more the run window lists. Only these cells change, so the rest of
+/// a last row saying how many more the Messages log lists. Only these cells change, so the rest of
 /// the panel stays as it was. The host cannot remove panel cells, so all [`TABLE_ROWS`] rows are
 /// written each time, blank past this report, and no line from an earlier check stays; a few
 /// fixed rows keep the settings below the table in view (spec §9.2).
@@ -82,8 +93,8 @@ fn result_cells(lines: &[String]) -> Vec<Datum> {
         .collect()
 }
 
-/// Host calls the scan may make. The entry gets 256 in all; this leaves room for the access
-/// check before the scan and the log and panel update after it.
+/// Host calls the scan may make. The entry gets 256 in all; this leaves room for the preview and
+/// access checks before the scan and the log and panel calls after it.
 pub const SCAN_CALLS: usize = 220;
 
 /// Shards read between two cancel checks.
