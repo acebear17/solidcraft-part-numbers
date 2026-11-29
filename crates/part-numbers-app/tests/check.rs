@@ -6,7 +6,7 @@ mod common;
 
 use common::acme_host;
 use part_numbers_app::fake::FakeHost;
-use part_numbers_app::host::HostError;
+use part_numbers_app::host::{Datum, Host, HostError, Level};
 use part_numbers_app::owner;
 use part_numbers_core::registry as reg;
 use part_numbers_core::strings as s;
@@ -84,6 +84,74 @@ mod helpers {
         assert_eq!(host.run("assign", json!({})).unwrap()["pn"], "PRT-50000");
         let member_user = std::mem::take(&mut host.user);
         (host, owner_user, member_user)
+    }
+
+    /// Counts every host call, as the plugin runtime does.
+    pub struct Counting<'a> {
+        pub host: &'a mut FakeHost,
+        pub calls: usize,
+    }
+
+    impl Counting<'_> {
+        fn tick(&mut self) -> &mut FakeHost {
+            self.calls += 1;
+            self.host
+        }
+    }
+
+    impl Host for Counting<'_> {
+        fn command(&mut self, command: &str, args: &Value) -> Result<Value, HostError> {
+            self.tick().command(command, args)
+        }
+        fn read_file(&mut self, path: &str) -> Result<Option<Vec<u8>>, HostError> {
+            self.tick().read_file(path)
+        }
+        fn write_file(&mut self, path: &str, data: &[u8]) -> Result<(), HostError> {
+            self.tick().write_file(path, data)
+        }
+        fn user_get(&mut self, key: &str) -> Result<Option<Value>, HostError> {
+            self.tick().user_get(key)
+        }
+        fn user_set(&mut self, key: &str, value: &Value) -> Result<(), HostError> {
+            self.tick().user_set(key, value)
+        }
+        fn user_remove(&mut self, key: &str) -> Result<bool, HostError> {
+            self.tick().user_remove(key)
+        }
+        fn design_token(&mut self) -> Result<Value, HostError> {
+            self.tick().design_token()
+        }
+        fn now_ms(&mut self) -> u64 {
+            self.tick().now_ms()
+        }
+        fn set_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError> {
+            self.tick().set_panel(cells)
+        }
+        fn show_panel(&mut self, visible: bool) -> Result<(), HostError> {
+            self.tick().show_panel(visible)
+        }
+        fn progress(&mut self, fraction: f32, message: &str) {
+            self.tick().progress(fraction, message)
+        }
+        fn cancelled(&mut self) -> bool {
+            self.tick().cancelled()
+        }
+        fn log(&mut self, level: Level, message: &str) {
+            self.tick().log(level, message)
+        }
+    }
+
+    /// The check's report and how many host calls it made.
+    pub fn counted(host: &mut FakeHost) -> (Vec<String>, usize) {
+        let mut counting = Counting { host, calls: 0 };
+        let reply = part_numbers_app::execute(&mut counting, "check-registry", &json!({})).unwrap();
+        let lines = reply["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l.as_str().unwrap().to_owned())
+            .collect();
+        (lines, counting.calls)
     }
 }
 use helpers::*;
@@ -249,4 +317,30 @@ fn a_member_record_outside_its_share_is_reported() {
     let (ok, lines) = check(&mut host);
     assert!(!ok);
     assert!(lines.contains(&s::check_outside_share("PRT-50001")), "{lines:?}");
+}
+
+#[test]
+fn the_check_stays_inside_the_host_call_budget() {
+    let (lines, calls) = counted(&mut acme_host());
+    assert_eq!(lines, [s::CHECK_FINE]);
+    assert!(calls < 64, "{calls} host calls");
+    let (mut host, owner_user, member_user) = shared();
+    for user in [owner_user, member_user] {
+        host.user = user;
+        let (lines, calls) = counted(&mut host);
+        assert_eq!(lines, [s::CHECK_FINE]);
+        assert!(calls < 64, "{calls} host calls");
+    }
+}
+
+#[test]
+fn a_registry_too_large_for_one_check_says_so_and_blames_nothing_unread() {
+    // The counter claims 200 shards; the missing ones are skipped, which spends the budget.
+    let mut host = acme_host();
+    let mut counters = host.file_json(reg::COUNTERS_FILE).unwrap();
+    counters["next_id"] = json!(200 * reg::SHARD_SIZE);
+    put_json(&mut host, reg::COUNTERS_FILE, &counters);
+    let (lines, calls) = counted(&mut host);
+    assert_eq!(lines, [s::CHECK_INCOMPLETE]);
+    assert!(calls < 256, "{calls} host calls");
 }
