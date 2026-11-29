@@ -43,6 +43,7 @@ impl FakeHost {
         self.read_only_run = effect == Some(crate::Effect::Read);
         self.pending.clear();
         let user_before = self.user.clone();
+        let replies_before = self.replies.clone();
         let result = crate::execute(self, entry, &params);
         if result.is_ok() {
             let pending = std::mem::take(&mut self.pending);
@@ -50,8 +51,55 @@ impl FakeHost {
         } else {
             self.pending.clear();
             self.user = user_before;
+            self.replies = replies_before;
         }
         result
+    }
+
+    /// Applies a design write to the replies later reads get, as SolidCraft shows a run's own
+    /// edits to the rest of that run. An empty or null value clears the field.
+    fn apply_write(&mut self, command: &str, args: &Value) {
+        fn merge(target: &mut Value, values: &Value) {
+            if !target.is_object() {
+                *target = Value::Object(Default::default());
+            }
+            for (key, value) in values.as_object().into_iter().flatten() {
+                let clear = value.is_null() || value.as_str() == Some("");
+                if let Some(map) = target.as_object_mut() {
+                    if clear {
+                        map.remove(key);
+                    } else {
+                        map.insert(key.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        match command {
+            "document.metadata.set" => {
+                let reply = self
+                    .replies
+                    .entry("document.inspect".into())
+                    .or_insert_with(|| Value::Object(Default::default()));
+                merge(&mut reply["metadata"], &args["values"]);
+            }
+            "component.metadata.set" => {
+                let key = format!("component.metadata#{}", args["component"]);
+                let fallback = self.replies.get("component.metadata").cloned();
+                let reply = self
+                    .replies
+                    .entry(key)
+                    .or_insert_with(|| fallback.unwrap_or_else(|| Value::Object(Default::default())));
+                let mut fields = serde_json::Map::new();
+                for field in ["part_number", "description", "revision"] {
+                    if let Some(value) = args.get(field) {
+                        fields.insert(field.into(), value.clone());
+                    }
+                }
+                merge(reply, &Value::Object(fields));
+                merge(&mut reply["metadata"], &args["values"]);
+            }
+            _ => {}
+        }
     }
 
     pub fn file_json(&self, path: &str) -> Option<Value> {
@@ -69,6 +117,7 @@ impl FakeHost {
 impl Host for FakeHost {
     fn command(&mut self, command: &str, args: &Value) -> Result<Value, HostError> {
         self.commands.push((command.to_owned(), args.clone()));
+        self.apply_write(command, args);
         // A reply keyed "command#component" answers for that one component only.
         let keyed = format!("{command}#{}", args["component"]);
         Ok(self

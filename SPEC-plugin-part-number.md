@@ -288,6 +288,8 @@ Assign number · Assign numbers to all unnumbered parts · New revision · Relea
 ### 9.3 Live warnings
 The tab flags a missing number, a superseded or obsolete part in use, and a number that is not in the registry. The plugin declares no listener: a listener cannot update the panel, and the `ui@0.1` tabs widget has no on-open event, so every panel update checks the open design and its components again (`document.inspect`, `component.list`, `component.metadata`, all read-only). The **Check design** button runs the same check on demand. Registry lookups need the registry folder; without it the tab shows only what the design itself holds.
 
+The **Fix from registry** button next to it (`fix-from-registry`, an edit entry) writes the registry's number, revision, description and record link into the design and each checked component wherever they differ, as one undoable edit. A superseded or obsolete number is replaced by the active end of its supersede chain, with that record's values; a number whose chain has no active end (a void part, for one), more than one, or is not in the registry is left as it is and named as not fixed. It writes nothing to the registry, reads the same components as the tab (the first 100), then checks again, so the tab shows the result and a short summary such as "Fixed 3 parts. PRT-00007 is void and has no replacement." It needs an install that may write to the registry: a read-only, offline or not-set-up install is refused.
+
 ### 9.4 Settings scope (Q41)
 - Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.
 - Personal settings (display name, install ID) live in per-user plugin storage.
