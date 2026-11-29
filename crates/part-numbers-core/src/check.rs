@@ -65,15 +65,30 @@ pub struct Scan {
 pub enum Problem {
     /// The scan stopped before reading every file.
     Incomplete,
-    BadFile { file: String, reason: String },
+    BadFile {
+        file: String,
+        reason: String,
+    },
     DuplicateNumber(String),
     DuplicateId(RecordId),
     OutsideShare(String),
-    CounterBehind { file: String, pn: String },
-    MissingLink { pn: String, id: RecordId },
+    CounterBehind {
+        file: String,
+        pn: String,
+    },
+    MissingLink {
+        pn: String,
+        id: RecordId,
+    },
     Loop(String),
-    IndexWithoutRecord { file: String, pn: String },
-    NotIndexed { file: String, pn: String },
+    IndexWithoutRecord {
+        file: String,
+        pn: String,
+    },
+    NotIndexed {
+        file: String,
+        pn: String,
+    },
 }
 
 impl Problem {
