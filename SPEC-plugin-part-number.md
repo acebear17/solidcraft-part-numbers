@@ -285,15 +285,17 @@ The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains
 
 ### 9.2 Ribbon commands
 `runtime.ribbon_groups` declares three groups, each with a label, an icon and its entries in order:
-- **Part number**: Assign number · Assign numbers to all components · Edit record · Revise · Release · Supersede · Mark obsolete · Void.
-- **Registry**: Refresh panel · Set up registry · Take over registry · Registry settings · Edit types · Edit scheme · Edit code list · Share registry · Add member · Retire member · Show install ID · Check registry.
-- **Import / export**: Import CSV · Export registry CSV · Export BOM.
+- **Part**: Assign number · Assign numbers to all components · Edit record · Revise · Release · Supersede · Mark obsolete · Void.
+- **Setup**: Refresh panel · Set up registry · Take over registry · Registry settings · Edit types · Edit scheme · Edit code list · Share registry · Add member · Retire member · Show install ID · Check registry.
+- **CSV**: Import CSV · Export registry CSV · Export BOM.
 
-The panel's own entries (search, select record, display name, check design) are in no group.
+The panel's own entries (search, show record, set display name, check design, fix from registry, pick member) are in no group, but have icons too.
+
+The labels are one short word each because SolidCraft 0.51.2 draws a group button's label on one line beside its drop-down arrow, in the button width less 16 px, and a button is at most 76 px wide; a longer label such as "Part number" or "Import / export" is cut to "Part num…". Each label stays under 38 px at the ribbon's 12 px font.
 
 Decisions (ribbon icons):
 - **Where the groups appear.** SolidCraft 0.51.2 shows each group as a button with a drop-down in the **Plugins** group of the **Model** tab; there is no separate Plugins tab. A plugin cannot add or name a tab: a ribbon slot only places entries on an existing tab, and a slot naming any other tab is ignored. Declared groups always show in Model › Plugins, and their entries get no buttons of their own there. The one alternative is a ribbon slot (`{"kind": "ribbon", "name": "Manage"}`) on an existing tab such as **Manage**. The host then draws one extra group there, named after the plugin, with the host's fixed plugins icon and each slotted entry as a flat button with its own icon; the three groups and their icons stay only in Model › Plugins. Taking the commands out of Model › Plugins as well means dropping `ribbon_groups`. Not applied; it needs the owner's decision (§14).
-- **Icons.** One SVG per group and per grouped entry, in `part-numbers/icons/` (26 files). A group's icon is its `icon` field; an entry's is `"x-solidcraft-icon": "icons/<name>.svg"` at the top of its `input_schema`. The group button shows the group icon; the drop-down rows, menus and dialogs show the entry icons. Missing or refused icons only give a warning, and the host draws its generic icon instead.
+- **Icons.** One SVG per group and per entry, in `part-numbers/icons/` (32 files). A group's icon is its `icon` field; an entry's is `"x-solidcraft-icon": "icons/<name>.svg"` at the top of its `input_schema`. The group button shows the group icon; the drop-down rows, menus and dialogs show the entry icons. Missing or refused icons only give a warning, and the host draws its generic icon instead.
 - **Style.** The icons follow SolidCraft's own icon rules (`crates/look/icons/design`): 64 × 64 viewBox, the app's palette (ink `#34465b`, active blue `#236ead`), 2.55 outlines and 4.25 active strokes, and a round badge at the lower right for the action (plus, minus, check, cross, pencil, cycle, arrow, save). They pass SolidCraft's `tools/lint_icons.py` and `plugin check` reports no icon warnings.
 - **Checks.** `cargo xtask manifest` fails when plugin.json names an icon the folder lacks, the folder has an icon plugin.json does not name, a path is not `icons/<lower_snake_case>.svg`, or the host's limits are passed (at most 64 images, each at most 64 KiB).
 

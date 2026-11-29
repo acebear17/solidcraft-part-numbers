@@ -85,6 +85,7 @@
         ],
         "model_group": false,
         "input_schema": {
+          "x-solidcraft-icon": "icons/search.svg",
           "type": "object",
           "properties": {
             "query": {
@@ -117,6 +118,7 @@
         ],
         "model_group": false,
         "input_schema": {
+          "x-solidcraft-icon": "icons/show_record.svg",
           "type": "object",
           "properties": {
             "id": {
@@ -137,6 +139,7 @@
         ],
         "model_group": false,
         "input_schema": {
+          "x-solidcraft-icon": "icons/display_name.svg",
           "type": "object",
           "properties": {
             "display_name": {
@@ -642,6 +645,7 @@
         ],
         "model_group": false,
         "input_schema": {
+          "x-solidcraft-icon": "icons/check_design.svg",
           "type": "object",
           "properties": {}
         }
@@ -657,6 +661,7 @@
         ],
         "model_group": false,
         "input_schema": {
+          "x-solidcraft-icon": "icons/fix_from_registry.svg",
           "type": "object",
           "properties": {}
         }
@@ -835,6 +840,7 @@
         ],
         "model_group": false,
         "input_schema": {
+          "x-solidcraft-icon": "icons/pick_member.svg",
           "type": "object",
           "properties": {
             "slot": {
@@ -848,7 +854,7 @@
     ],
     "ribbon_groups": [
       {
-        "label": "Part number",
+        "label": "Part",
         "icon": "icons/part_number.svg",
         "entries": [
           "assign",
@@ -862,7 +868,7 @@
         ]
       },
       {
-        "label": "Registry",
+        "label": "Setup",
         "icon": "icons/registry.svg",
         "entries": [
           "refresh",
@@ -880,7 +886,7 @@
         ]
       },
       {
-        "label": "Import / export",
+        "label": "CSV",
         "icon": "icons/import_export.svg",
         "entries": [
           "import-csv",

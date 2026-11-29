@@ -14,7 +14,7 @@ registry, so the same part does not get two numbers.
 To copy a number, select the record and copy it from the **Number** field on the **Record**
 tab (SolidCraft gives plugins no clipboard, so there is no Copy button).
 The commands sit in three ribbon groups
-(**Part number**, **Registry** and **Import / export**) under **Model > Plugins**, each with
+(**Part**, **Setup** and **CSV**) under **Model > Plugins**, each with
 its own icons in the SolidCraft style (spec §9.2).
 
 ### Sharing a registry
