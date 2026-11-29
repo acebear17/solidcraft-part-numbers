@@ -238,7 +238,14 @@ fn writes_to_another_slot_are_refused() {
     let err = shop
         .run(BENCH, "void", json!({"pn": "PRT-00001", "reason": "Typo"}))
         .unwrap_err();
-    assert!(matches!(err, HostError::InvalidInput { .. }));
+    assert_eq!(message(err), Error::OtherSlot("PRT-00001".into()).to_string());
+    // A member changes its own records, in its own slot only.
+    ok(shop.run(BENCH, "release", json!({"pn": "PRT-50000"})));
+    ok(shop.run(BENCH, "revise", json!({"pn": "PRT-50000"})));
+    ok(shop.run(BENCH, "void", json!({"pn": "PRT-50000", "reason": "Typo"})));
+    for path in shop.writers.iter().filter(|(_, w)| **w == BENCH).map(|(p, _)| p) {
+        assert!(path.starts_with("slots/1/"), "{path}");
+    }
 }
 
 #[test]
@@ -251,6 +258,8 @@ fn typed_numbers_follow_the_shares() {
     ok(shop.assign(OWNER, json!({"pn": "PRT-00400"})));
     // Past every share: kept for the owner, and the next share starts after it.
     ok(shop.assign(OWNER, json!({"pn": "PRT-80000"})));
+    // The owner's counter stays in the owner's share.
+    assert_eq!(ok(shop.assign(OWNER, json!({})))["pn"], "PRT-00401");
     let late = shop.install_id("late");
     ok(shop.run(
         OWNER,
