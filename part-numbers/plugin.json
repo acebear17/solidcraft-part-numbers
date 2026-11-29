@@ -762,6 +762,19 @@
         "input_schema": {
           "type": "object"
         }
+      },
+      {
+        "name": "check-registry",
+        "effect": "read",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Check registry"
+          }
+        ],
+        "input_schema": {
+          "type": "object"
+        }
       }
     ],
     "ribbon_groups": [
@@ -791,7 +804,8 @@
           "share-registry",
           "add-member",
           "retire-member",
-          "install-id"
+          "install-id",
+          "check-registry"
         ]
       },
       {
@@ -1319,6 +1333,10 @@
                     {
                       "label": "Set up registry",
                       "entry": "set-up"
+                    },
+                    {
+                      "label": "Check registry",
+                      "entry": "check-registry"
                     }
                   ]
                 }

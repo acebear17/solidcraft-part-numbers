@@ -1,0 +1,7 @@
+{
+  "entry": "check-registry",
+  "description": "A registry another install owns can be checked read-only.",
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/acme-registry"}]},
+  "params": {},
+  "expect": {"reply": {"result": {"ok": true, "problems": ["Registry looks fine."]}}}
+}

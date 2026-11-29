@@ -280,10 +280,16 @@ pub fn panel() -> Panel {
             ],
         ),
         // 29
-        Widget::Toolbar(vec![Button {
-            label: s::BUTTON_SET_UP,
-            entry: "set-up",
-        }]),
+        Widget::Toolbar(vec![
+            Button {
+                label: s::BUTTON_SET_UP,
+                entry: "set-up",
+            },
+            Button {
+                label: s::BUTTON_CHECK_REGISTRY,
+                entry: "check-registry",
+            },
+        ]),
     ];
     Panel {
         id: s::PANEL_ID,
@@ -429,7 +435,7 @@ mod tests {
             Widget::Tabs(t) => t.iter().find(|(l, _)| *l == s::TAB_SETTINGS).map(|(_, i)| *i),
             _ => None,
         };
-        assert_eq!(settings.map(|i| buttons(&p, i)), Some(vec!["set-up"]));
+        assert_eq!(settings.map(|i| buttons(&p, i)), Some(vec!["set-up", "check-registry"]));
     }
 
     #[test]
