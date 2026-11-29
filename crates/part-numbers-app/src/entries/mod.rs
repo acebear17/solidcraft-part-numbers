@@ -6,6 +6,7 @@
 use crate::host::{Host, HostError};
 use serde_json::Value;
 
+pub mod check;
 pub mod csv;
 pub mod design;
 pub mod panel;
@@ -33,6 +34,7 @@ pub const MAX_ENTRIES: usize = 32;
 pub fn entries() -> impl Iterator<Item = &'static EntrySpec> {
     [
         status::ENTRIES,
+        check::ENTRIES,
         records::ENTRIES,
         design::ENTRIES,
         panel::ENTRIES,
@@ -56,6 +58,7 @@ pub fn execute(host: &mut impl Host, entry: &str, params: &Value) -> Result<Valu
         .or_else(|| settings::run(host, entry, params))
         .or_else(|| csv::run(host, entry, params))
         .or_else(|| shared::run(host, entry, params))
+        .or_else(|| check::run(host, entry, params))
         .unwrap_or_else(|| Err(HostError::invalid("entry", format!("no entry `{entry}`"))))
 }
 

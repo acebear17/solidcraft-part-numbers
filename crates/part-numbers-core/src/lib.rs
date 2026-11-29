@@ -2,6 +2,7 @@
 //!
 //! Everything here runs the same in unit tests, in the fake host and inside the plugin.
 
+pub mod check;
 pub mod codes;
 pub mod counters;
 pub mod csv;

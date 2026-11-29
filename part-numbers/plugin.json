@@ -837,7 +837,8 @@
           "share-registry",
           "add-member",
           "retire-member",
-          "install-id"
+          "install-id",
+          "check-registry"
         ]
       },
       {
@@ -1374,6 +1375,10 @@
                     {
                       "label": "Set up registry",
                       "entry": "set-up"
+                    },
+                    {
+                      "label": "Check registry",
+                      "entry": "check-registry"
                     }
                   ]
                 }

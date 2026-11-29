@@ -25,6 +25,12 @@ member for good; its share is never reused. The **Members** tab in Settings list
 how much of their share they have used, warns when a member passes 80%, and retires the picked
 member. See spec §6.5.
 
+**Check registry** on the Settings tab reads the registry's settings, counters, records and the
+index files those records belong in, changes nothing, and lists damaged files, repeated numbers,
+counters that fell behind and broken replacement links or index entries. Any computer can run
+it, including read-only ones. One run checks about 300 records in full; a larger registry gets a
+partial report that says which part was skipped. See spec §9.2.
+
 ## Install
 
 You need SolidCraft 0.51.2 or later, on the desktop (plugins do not run in the web build).

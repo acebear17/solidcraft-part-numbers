@@ -367,6 +367,26 @@ impl Scheme {
         }
     }
 
+    /// The counter key and running number of a stored number, from its segment texts. `None`
+    /// when the scheme has no running number or the texts do not fit it.
+    pub fn seq_of(&self, texts: &[String]) -> Option<(String, u64)> {
+        if texts.len() != self.segments.len() {
+            return None;
+        }
+        let mut codes_before_seq = Vec::new();
+        for (segment, text) in self.segments.iter().zip(texts) {
+            match segment {
+                Segment::Code { .. } | Segment::SubCode => codes_before_seq.push(text.clone()),
+                Segment::Seq { .. } => {
+                    let n: u64 = text.parse().ok()?;
+                    return (n > 0).then(|| (self.counter_key(&codes_before_seq), n));
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
     /// Digits of the running number, or `None` for a scheme without one.
     pub fn seq_digits(&self) -> Option<u8> {
         self.segments.iter().find_map(|s| match s {
@@ -1147,6 +1167,25 @@ mod tests {
         }
         assert!(m.parse_manual(lists, "PRT", &"A".repeat(10_000)).is_err());
         assert!(simple.parse_manual(lists, "ASM", "PRT-00042").is_err());
+    }
+
+    #[test]
+    fn seq_of_stored_numbers() {
+        let book = SchemeBook::presets();
+        let texts = |t: &[&str]| t.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        let m = book.latest(MEANINGFUL).unwrap();
+        assert_eq!(
+            m.seq_of(&texts(&["EL", "20", "-", "000123"])),
+            Some(("Meaningful/EL/20".into(), 123))
+        );
+        let simple = book.latest(SIMPLE).unwrap();
+        assert_eq!(
+            simple.seq_of(&texts(&["PRT", "-", "00042"])),
+            Some(("Simple".into(), 42))
+        );
+        assert_eq!(simple.seq_of(&texts(&["PRT", "-", "00000"])), None);
+        assert_eq!(simple.seq_of(&texts(&["PRT-00042"])), None);
+        assert_eq!(simple.seq_of(&texts(&["PRT", "-", "4x"])), None);
     }
 
     #[test]
