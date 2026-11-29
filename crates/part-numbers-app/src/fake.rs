@@ -76,7 +76,10 @@ impl FakeHost {
         }
         match command {
             "document.metadata.set" => {
-                let reply = self.replies.entry("document.inspect".into()).or_insert_with(|| Value::Object(Default::default()));
+                let reply = self
+                    .replies
+                    .entry("document.inspect".into())
+                    .or_insert_with(|| Value::Object(Default::default()));
                 merge(&mut reply["metadata"], &args["values"]);
             }
             "component.metadata.set" => {

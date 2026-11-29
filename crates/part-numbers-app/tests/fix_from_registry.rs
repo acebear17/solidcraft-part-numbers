@@ -34,7 +34,11 @@ fn registry(count: usize) -> (FakeHost, Vec<String>) {
 
 fn record(host: &FakeHost, pn: &str) -> Value {
     let shard = host.file_json("records/000000-000499.json").unwrap_or_default();
-    let found = shard["records"].as_array().into_iter().flatten().find(|r| r["pn"] == pn);
+    let found = shard["records"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|r| r["pn"] == pn);
     found.cloned().unwrap_or_default()
 }
 
@@ -68,7 +72,10 @@ fn fix(host: &mut FakeHost) -> Value {
 }
 
 fn writes(host: &FakeHost) -> usize {
-    host.commands.iter().filter(|(c, _)| c.ends_with(".metadata.set")).count()
+    host.commands
+        .iter()
+        .filter(|(c, _)| c.ends_with(".metadata.set"))
+        .count()
 }
 
 /// The value next to `item` on the This design tab.
@@ -221,7 +228,10 @@ fn components_are_fixed_in_the_same_step() {
         &[
             (1, json!({"part_number": pns[0], "revision": "01"})),
             (2, good),
-            (3, json!({"part_number": pns[2], "revision": "01", "description": "Wrong"})),
+            (
+                3,
+                json!({"part_number": pns[2], "revision": "01", "description": "Wrong"}),
+            ),
             (4, json!({"part_number": "NOPE-1"})),
             (5, json!({})),
         ],
@@ -259,7 +269,10 @@ fn a_cancelled_fix_changes_nothing() {
     open_design(&mut host, before.clone());
     components(&mut host, &[(1, json!({"part_number": pns[0]}))]);
     host.cancel = true;
-    assert!(matches!(host.run("fix-from-registry", json!({})), Err(HostError::Cancelled)));
+    assert!(matches!(
+        host.run("fix-from-registry", json!({})),
+        Err(HostError::Cancelled)
+    ));
     assert_eq!(design(&host), before);
 }
 
