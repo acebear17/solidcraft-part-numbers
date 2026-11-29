@@ -128,6 +128,9 @@ mod helpers {
         fn set_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError> {
             self.tick().set_panel(cells)
         }
+        fn update_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError> {
+            self.tick().update_panel(cells)
+        }
         fn show_panel(&mut self, visible: bool) -> Result<(), HostError> {
             self.tick().show_panel(visible)
         }
@@ -397,4 +400,39 @@ fn a_registry_too_large_for_one_check_says_so_and_blames_nothing_unread() {
     let (lines, calls) = counted(&mut host);
     assert_eq!(lines, [s::CHECK_INCOMPLETE]);
     assert!(calls < 256, "{calls} host calls");
+}
+
+/// The Last check table's lines, in row order.
+fn shown(host: &FakeHost) -> Vec<String> {
+    (0..)
+        .map_while(|i| host.panel_text(&format!("{}/{i}/line", part_numbers_app::ui::CHECK_BIND)))
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn the_result_shows_on_the_settings_tab_and_the_rest_of_the_panel_stays() {
+    let mut host = acme_host();
+    host.run("refresh", json!({})).unwrap();
+    let before = host.panel.clone();
+    assert!(!before.is_empty());
+    check(&mut host);
+    assert_eq!(shown(&host), [s::CHECK_FINE]);
+    for cell in &before {
+        assert!(host.panel.contains(cell), "{cell:?} was lost");
+    }
+    // The next panel update clears it.
+    host.run("refresh", json!({})).unwrap();
+    assert!(shown(&host).is_empty());
+}
+
+#[test]
+fn every_problem_shows_on_the_settings_tab() {
+    let mut host = acme_host();
+    let mut counters = host.file_json(reg::COUNTERS_FILE).unwrap();
+    counters["counters"]["Simple"] = json!(2);
+    put_json(&mut host, reg::COUNTERS_FILE, &counters);
+    let (ok, lines) = check(&mut host);
+    assert!(!ok);
+    assert_eq!(shown(&host), lines);
 }

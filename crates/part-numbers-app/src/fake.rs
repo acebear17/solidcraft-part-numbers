@@ -175,6 +175,16 @@ impl Host for FakeHost {
         Ok(())
     }
 
+    fn update_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError> {
+        for cell in cells {
+            match self.panel.iter_mut().find(|d| d.path == cell.path) {
+                Some(old) => *old = cell,
+                None => self.panel.push(cell),
+            }
+        }
+        Ok(())
+    }
+
     fn show_panel(&mut self, visible: bool) -> Result<(), HostError> {
         self.panel_visible = visible;
         Ok(())

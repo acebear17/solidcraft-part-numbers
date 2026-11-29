@@ -88,8 +88,12 @@ impl Host for Wit {
     }
 
     fn set_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError> {
+        ui::clear_data(part_numbers_core::strings::PANEL_ID).map_err(from_wit)?;
+        self.update_panel(cells)
+    }
+
+    fn update_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError> {
         let id = part_numbers_core::strings::PANEL_ID;
-        ui::clear_data(id).map_err(from_wit)?;
         let cells: Vec<WitDatum> = cells
             .into_iter()
             .map(|d| WitDatum {

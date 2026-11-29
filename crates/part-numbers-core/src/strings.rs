@@ -539,6 +539,7 @@ pub fn fix_summary(fixed: usize, problems: &[String]) -> String {
 // Check registry (§9.2): a read-only scan of every slot's files.
 pub const BUTTON_CHECK_REGISTRY: &str = "Check registry";
 pub const CHECK_FINE: &str = "Registry looks fine.";
+pub const COLUMN_LAST_CHECK: &str = "Last check";
 pub const CHECK_TOO_LARGE: &str = "larger than 1 MiB";
 pub const ERROR_CHECK_OFFLINE: &str = "the registry folder cannot be reached, so it cannot be checked";
 pub const CHECK_INCOMPLETE: &str = "Registry too large to check at once; some files were not read.";

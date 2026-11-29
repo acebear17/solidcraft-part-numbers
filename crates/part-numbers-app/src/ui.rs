@@ -106,6 +106,9 @@ pub const SHOP_BIND: &str = "/shop";
 /// Settings tab, shared registry (§6.5): one row per slot, the owner first. Picking a row runs
 /// `select-member`; Retire member retires the picked one.
 pub const MEMBERS_BIND: &str = "/members";
+/// Settings tab, under the buttons: what the last Check registry found, one line per row.
+/// Check registry writes it alone; every panel update clears it.
+pub const CHECK_BIND: &str = "/check";
 pub const SELECT_MEMBER_ENTRY: &str = "select-member";
 pub const RETIRE_MEMBER_ENTRY: &str = "retire-member";
 
@@ -177,7 +180,7 @@ pub fn panel() -> Panel {
         // 5: This design
         Widget::Group(vec![9, 27]),
         // 6: Settings. Setting up is done once, so its button lives here, not above the tabs.
-        Widget::Group(vec![29, 11, 26]),
+        Widget::Group(vec![29, 34, 11, 26]),
         // 7
         Widget::Form(Form {
             bind: SEARCH_BIND,
@@ -335,6 +338,8 @@ pub fn panel() -> Panel {
             select: Select::Single,
             on_select: Some(SELECT_MEMBER_ENTRY),
         }),
+        // 34: Settings, the last Check registry result
+        table(CHECK_BIND, vec![col("line", s::COLUMN_LAST_CHECK)]),
     ];
     Panel {
         id: s::PANEL_ID,

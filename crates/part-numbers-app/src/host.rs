@@ -89,6 +89,8 @@ pub trait Host {
     fn now_ms(&mut self) -> u64;
     /// Replaces the panel's data with `cells`.
     fn set_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError>;
+    /// Sets `cells` and keeps the rest of the panel's data.
+    fn update_panel(&mut self, cells: Vec<Datum>) -> Result<(), HostError>;
     fn show_panel(&mut self, visible: bool) -> Result<(), HostError>;
     fn progress(&mut self, fraction: f32, message: &str);
     fn cancelled(&mut self) -> bool;

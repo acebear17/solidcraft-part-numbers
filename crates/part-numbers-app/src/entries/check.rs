@@ -2,8 +2,9 @@
 
 use super::panel;
 use super::{Effect, EntrySpec};
-use crate::host::{Host, HostError, Level};
+use crate::host::{Cell, Datum, Host, HostError, Level};
 use crate::owner::{self, Access};
+use crate::ui;
 use part_numbers_core::check::{self, Problem, Scan, SlotScan};
 use part_numbers_core::counters::Block;
 use part_numbers_core::registry as reg;
@@ -40,14 +41,36 @@ fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
     })?;
     let problems = check::check(&scan);
     let lines = check::report(&problems);
-    // One log call: every host call counts against the entry's budget.
+    // One log call and one panel update: every host call counts against the entry's budget.
     let level = if problems.is_empty() { Level::Info } else { Level::Warn };
     host.log(level, &lines.join("\n"));
+    host.update_panel(result_cells(&lines))?;
     Ok(json!({ "ok": problems.is_empty(), "problems": lines }))
 }
 
+/// The Settings tab's Last check table: one row per report line. Only these cells change, so the
+/// rest of the panel stays as it was. The next panel update clears them; until then, rows past
+/// this report from an earlier check stay (spec §9.2).
+fn result_cells(lines: &[String]) -> Vec<Datum> {
+    let text = |path: String, text: &str| Datum {
+        path,
+        value: Cell::Text(text.to_owned()),
+    };
+    lines
+        .iter()
+        .enumerate()
+        .flat_map(|(i, line)| {
+            let row = format!("{}/{i}", ui::CHECK_BIND);
+            [
+                text(format!("{row}/id"), &format!("c{i}")),
+                text(format!("{row}/line"), line),
+            ]
+        })
+        .collect()
+}
+
 /// Host calls the scan may make. The entry gets 256 in all; this leaves room for the access
-/// check before the scan and the log after it.
+/// check before the scan and the log and panel update after it.
 pub const SCAN_CALLS: usize = 220;
 
 /// Shards read between two cancel checks.

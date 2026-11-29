@@ -978,6 +978,7 @@
                 "widget": {
                   "group": [
                     29,
+                    34,
                     11,
                     26
                   ]
@@ -1485,6 +1486,21 @@
                     ],
                     "select": "single",
                     "on_select": "select-member"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/check",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "line",
+                        "label": "Last check"
+                      }
+                    ],
+                    "select": "none"
                   }
                 }
               }
