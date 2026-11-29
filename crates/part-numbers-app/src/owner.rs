@@ -1,4 +1,5 @@
-//! Single-workstation ownership of the registry (§6.4).
+//! Single-workstation ownership of the registry (§6.4), and the members the owner lets write
+//! to their own share of a shared registry (§6.5).
 
 use crate::host::{Host, HostError};
 use part_numbers_core::ids;
@@ -20,6 +21,9 @@ pub enum Access {
     Owner,
     /// Another install owns it: read-only here.
     ReadOnly { owner: String },
+    /// Another install owns it and has made this install a member of the shared registry: it
+    /// writes only to `slot`.
+    Member { owner: String, slot: u64 },
 }
 
 /// Reads `owner.json`, or `None` when there is none. Like every registry file it goes through
@@ -68,8 +72,20 @@ pub fn folder_access(host: &mut impl Host) -> Result<Access, HostError> {
     };
     match install_id(host)? {
         Some(mine) if mine == owner => Ok(Access::Owner),
-        _ => Ok(Access::ReadOnly { owner }),
+        Some(mine) => match member_slot(host, &mine) {
+            Some(slot) => Ok(Access::Member { owner, slot }),
+            None => Ok(Access::ReadOnly { owner }),
+        },
+        None => Ok(Access::ReadOnly { owner }),
     }
+}
+
+/// The slot of `install_id` when the folder's settings make it an active member. Settings that
+/// cannot be read give no slot: the install is then read-only, never a writer by guess.
+fn member_slot(host: &mut impl Host, install_id: &str) -> Option<u64> {
+    let bytes = host.read_file(part_numbers_core::registry::CONFIG_FILE).ok()??;
+    let config = part_numbers_core::registry::decode_config(&bytes).ok()?;
+    config.shared?.member(install_id).map(|m| m.slot)
 }
 
 /// This install's ID, made and stored on first use.

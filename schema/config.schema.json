@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "config.schema.json",
   "title": "registry/config.json",
-  "description": "Registry settings: numbering schemes, code lists, record types and revision rules (spec 6.1).",
+  "description": "Registry settings: numbering schemes, code lists, record types and revision rules (spec 6.1). Version 2 adds the shared section (spec 6.5); the decoder pairs the two.",
   "type": "object",
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "enum": [1, 2] },
     "book": { "$ref": "#/$defs/book" },
     "types": { "type": "array", "items": { "$ref": "#/$defs/record_type" } },
     "revisions": {
@@ -14,11 +14,38 @@
       "required": ["skip"],
       "additionalProperties": false
     },
-    "save_as_template": { "type": "string" }
+    "save_as_template": { "type": "string" },
+    "shared": { "$ref": "#/$defs/shared" }
   },
   "required": ["schema_version", "book", "types"],
   "additionalProperties": false,
   "$defs": {
+    "shared": {
+      "description": "Shares are thousandths of every number range and of the record ids. The owner holds [0, owner_end); members follow in slot order. Append-only.",
+      "type": "object",
+      "properties": {
+        "owner_end": { "type": "integer", "minimum": 1, "maximum": 999 },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slot": { "type": "integer", "minimum": 1 },
+              "install_id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+              "name": { "type": "string", "minLength": 1 },
+              "first": { "type": "integer", "minimum": 1, "maximum": 999 },
+              "end": { "type": "integer", "minimum": 2, "maximum": 1000 },
+              "retired": { "type": "boolean" }
+            },
+            "required": ["slot", "install_id", "name", "first", "end"],
+            "additionalProperties": false
+          }
+        },
+        "reserved": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      },
+      "required": ["owner_end"],
+      "additionalProperties": false
+    },
     "book": {
       "type": "object",
       "properties": {

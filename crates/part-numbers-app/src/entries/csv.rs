@@ -14,7 +14,7 @@ use part_numbers_core::Error;
 use part_numbers_core::codes;
 use part_numbers_core::csv::{self, MAX_CSV_BYTES};
 use part_numbers_core::record::{self as rec, Action, Record, RecordType, Stamp, Status, Supersession};
-use part_numbers_core::registry::Config;
+use part_numbers_core::registry::{Config, Placement};
 use part_numbers_core::revision::Revision;
 use part_numbers_core::scheme::{FieldKind, Segment};
 use part_numbers_core::strings as s;
@@ -70,12 +70,28 @@ pub const MAX_EXPORT_FILES: usize = 1000;
 /// The SolidCraft command that lists the open assembly's bill of materials.
 const BOM_COMMAND: &str = "assembly.bom";
 
-/// Only the install that owns the registry writes to its folder (§6.4), exports included.
+/// Only the install that owns the registry writes to its folder (§6.4), exports included. A
+/// member of a shared registry writes its own share only (§6.5).
 fn require_owner(host: &mut impl Host) -> Result<(), HostError> {
     match owner::access(host)? {
         Access::Owner => Ok(()),
         Access::NotSetUp => Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
         Access::ReadOnly { .. } => Err(HostError::invalid("registry", s::ERROR_OWNED_ELSEWHERE)),
+        Access::Member { .. } => Err(HostError::invalid("registry", s::ERROR_OWNER_ONLY)),
+    }
+}
+
+/// Where an imported row's running number falls in a shared registry (§6.5); every number of
+/// a registry that is not shared is the owner's.
+fn placement(config: &Config, record: &Record, seq: Option<u64>) -> Placement {
+    let digits = config
+        .book
+        .latest(&record.scheme.name)
+        .ok()
+        .and_then(|scheme| scheme.seq_digits());
+    match (&config.shared, seq, digits) {
+        (Some(shared), Some(seq), Some(digits)) => shared.place(seq, digits),
+        _ => Placement::Owner,
     }
 }
 
@@ -207,11 +223,11 @@ fn progress_fraction(done: usize, total: usize) -> f32 {
 fn export_csv(host: &mut impl Host) -> Result<Value, HostError> {
     require_owner(host)?;
     let mut store = Store::new(host);
-    let shards = store.counters().map(|c| c.shard_count()).map_err(|e| store.error(e))?;
-    let total = usize::try_from(shards).unwrap_or(usize::MAX);
+    let shards = store.shard_numbers().map_err(|e| store.error(e))?;
+    let total = shards.len();
     let mut split = Split::new("registry", &REGISTRY_COLUMNS);
     let mut rows = 0usize;
-    for (done, shard) in (0..shards).enumerate() {
+    for (done, shard) in shards.into_iter().enumerate() {
         if store.host().cancelled() {
             return Err(HostError::Cancelled);
         }
@@ -546,7 +562,13 @@ fn import_csv(host: &mut impl Host) -> Result<Value, HostError> {
             let fraction = progress_fraction(done, total) * 0.5;
             store.host().progress(fraction, s::PROGRESS_IMPORT_CHECK);
         }
-        match check_row(&store, &config, &cols, row, &mut seen) {
+        let row_checked = check_row(&store, &config, &cols, row, &mut seen).and_then(|c| {
+            match placement(&config, &c.record, c.seq.as_ref().map(|(_, n)| *n)) {
+                Placement::Member => Err(RowError::Core(Error::InMemberRange(c.record.pn.clone()))),
+                _ => Ok(c),
+            }
+        });
+        match row_checked {
             Ok(c) => checked.push(c),
             Err(RowError::Core(e)) if is_fatal(&e) => return Err(store.error(e)),
             Err(e) => {
@@ -573,14 +595,23 @@ fn import_csv(host: &mut impl Host) -> Result<Value, HostError> {
     let mut records = Vec::with_capacity(checked.len());
     // Loaded once with the storage error kept; the second call returns the loaded file.
     store.counters().map(|_| ()).map_err(|e| store.error(e))?;
+    let block = store.block().map_err(|e| store.error(e))?;
+    let mut reserve = 0;
     let counters = store.counters()?;
     for Checked { mut record, seq } in checked {
-        record.id = counters.take_id()?;
+        record.id = counters.take_id_in(block)?;
         record.log(Action::Issued, &stamp, s::IMPORT_NOTE);
         if let Some((key, n)) = seq {
-            counters.counters.observe(&key, n);
+            // A number past every share is reserved instead, so no later share covers it.
+            match placement(&config, &record, Some(n)) {
+                Placement::Tail(part) => reserve = reserve.max(part + 1),
+                _ => counters.counters.observe(&key, n),
+            }
         }
         records.push(record);
+    }
+    if reserve > 0 {
+        store.reserve(reserve).map_err(|e| store.error(e))?;
     }
     store.save_records(&records).map_err(|e| store.error(e))?;
     store.save_counters().map_err(|e| store.error(e))?;

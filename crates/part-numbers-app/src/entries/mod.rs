@@ -11,6 +11,7 @@ pub mod design;
 pub mod panel;
 pub mod records;
 pub mod settings;
+pub mod shared;
 pub mod status;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +38,7 @@ pub fn entries() -> impl Iterator<Item = &'static EntrySpec> {
         panel::ENTRIES,
         settings::ENTRIES,
         csv::ENTRIES,
+        shared::ENTRIES,
     ]
     .into_iter()
     .flatten()
@@ -53,6 +55,7 @@ pub fn execute(host: &mut impl Host, entry: &str, params: &Value) -> Result<Valu
         .or_else(|| panel::run(host, entry, params))
         .or_else(|| settings::run(host, entry, params))
         .or_else(|| csv::run(host, entry, params))
+        .or_else(|| shared::run(host, entry, params))
         .unwrap_or_else(|| Err(HostError::invalid("entry", format!("no entry `{entry}`"))))
 }
 

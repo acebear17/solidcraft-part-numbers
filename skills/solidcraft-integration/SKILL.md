@@ -7,7 +7,7 @@ description: Read before changing plugin.json, host commands, permissions or the
 
 - Manifest: `part-numbers/plugin.json`. The folder name must equal the plugin id.
   `cargo xtask ci` checks the id, version (= `[workspace.package]`), entries, cases, size
-  (32 KiB budget, host limit 64 KiB), `runtime.ui` and that no `net` permission is asked.
+  (48 KiB budget, host limit 64 KiB), `runtime.ui` and that no `net` permission is asked.
 - Host rules worth knowing (checked by `solidcraft-cli plugin check`):
   - entry names: 1–64 lowercase letters, digits and dashes, all of one kind; at most 32 entries;
   - `limits`, `permissions`, `commands`, `listeners` sit inside `runtime`;

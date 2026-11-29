@@ -122,11 +122,14 @@ impl Schema {
             .ok_or_else(|| format!("{}: $ref to unknown definition {name:?}", self.name))
     }
 
-    /// The `schema_version` this schema accepts.
-    fn version(&self) -> Option<u64> {
-        self.root
-            .pointer("/properties/schema_version/const")
-            .and_then(Value::as_u64)
+    /// The `schema_version`s this schema accepts, from its `const` or its `enum`.
+    fn versions(&self) -> Vec<u64> {
+        let version = self.root.pointer("/properties/schema_version");
+        if let Some(one) = version.and_then(|v| v.get("const")).and_then(Value::as_u64) {
+            return vec![one];
+        }
+        let list = version.and_then(|v| v.get("enum")).and_then(Value::as_array);
+        list.into_iter().flatten().filter_map(Value::as_u64).collect()
     }
 
     /// Checks `value`; the error names the first place that does not match.
@@ -254,10 +257,16 @@ pub fn check_registry_json() -> Result {
     let mut schemas = BTreeMap::new();
     for name in SCHEMAS {
         let schema = Schema::load(&dir.join(name))?;
-        if schema.version() != Some(reg::SCHEMA_VERSION) {
+        // Only config.json has a second version, for the shared section (spec 6.5).
+        let expected = if *name == CONFIG {
+            vec![reg::SCHEMA_VERSION, reg::SHARED_CONFIG_VERSION]
+        } else {
+            vec![reg::SCHEMA_VERSION]
+        };
+        if schema.versions() != expected {
             return Err(format!(
-                "schema/{name}: schema_version const is not {}\nfix: update schema/ with SCHEMA_VERSION",
-                reg::SCHEMA_VERSION
+                "schema/{name}: schema_version accepts {:?}, not {expected:?}\nfix: update schema/ with SCHEMA_VERSION and SHARED_CONFIG_VERSION",
+                schema.versions()
             ));
         }
         schemas.insert(*name, schema);
@@ -315,6 +324,20 @@ fn check_samples<'a>(get: &Lookup<'a>) -> Result {
     get(CONFIG)?
         .validate(&to_value("config", &config)?)
         .map_err(|e| format!("Config: {e}"))?;
+    let mut shared = reg::Shared::new(500);
+    for (slot, id) in [(1, "1"), (2, "2")] {
+        shared
+            .add(&id.repeat(32), &format!("ACME bench {slot}"), 100)
+            .map_err(|e| format!("Shared: {e}"))?;
+    }
+    shared.retire(1).map_err(|e| format!("Shared: {e}"))?;
+    shared.reserved = 750;
+    config.schema_version = reg::SHARED_CONFIG_VERSION;
+    config.shared = Some(shared);
+    config.check().map_err(|e| format!("shared Config: {e}"))?;
+    get(CONFIG)?
+        .validate(&to_value("config", &config)?)
+        .map_err(|e| format!("shared Config: {e}"))?;
 
     let mut shard = Shard::new(0);
     shard.put(full_record(0, 3));

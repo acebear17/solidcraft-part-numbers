@@ -6,12 +6,17 @@
 //! they need, change records through the core, and call the `save_*` methods; nothing is written
 //! until then. A failed save may leave the caches half changed: return the error, which discards
 //! the run's writes.
+//!
+//! A shared registry (§6.5) has one slot per writer: slot 0 at the folder root, slot `k` under
+//! `slots/k/` with the same layout. Each slot's ids and numbers come from its own share, so a
+//! file has one writer. Reads go over every slot; writes go to this install's slot only.
 
 use std::cell::RefCell;
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 
 use part_numbers_core::Error;
+use part_numbers_core::counters::Block;
 use part_numbers_core::record::{Record, RecordId};
 use part_numbers_core::registry::{
     self as reg, CONFIG_FILE, COUNTERS_FILE, CachedRow, Config, CountersFile, IndexBucket, Shard,
@@ -28,8 +33,13 @@ pub struct Store<'h, H: Host> {
     host: RefCell<&'h mut H>,
     config: Option<Config>,
     counters: Option<CountersFile>,
+    /// The slot this install writes: 0 unless it is a member of a shared registry.
+    slot: u64,
+    /// Every slot with its share, from `config.json`, loaded on first use.
+    slots: RefCell<Option<Vec<(u64, Block)>>>,
     shards: RefCell<BTreeMap<u64, Shard>>,
-    buckets: RefCell<BTreeMap<u64, IndexBucket>>,
+    /// Index buckets by slot and bucket.
+    buckets: RefCell<BTreeMap<(u64, u64), IndexBucket>>,
     /// The host error behind the last [`Error::Storage`], so [`Store::error`] can return it.
     failure: RefCell<Option<HostError>>,
 }
@@ -40,10 +50,25 @@ impl<'h, H: Host> Store<'h, H> {
             host: RefCell::new(host),
             config: None,
             counters: None,
+            slot: 0,
+            slots: RefCell::default(),
             shards: RefCell::default(),
             buckets: RefCell::default(),
             failure: RefCell::default(),
         }
+    }
+
+    /// A store that writes to `slot` of a shared registry (the slot [`crate::owner::Access`]
+    /// gives this install).
+    pub fn for_slot(host: &'h mut H, slot: u64) -> Self {
+        let mut store = Self::new(host);
+        store.slot = slot;
+        store
+    }
+
+    /// The slot this store writes to.
+    pub fn slot(&self) -> u64 {
+        self.slot
     }
 
     /// The host, for panel and storage calls between registry calls.
@@ -101,19 +126,70 @@ impl<'h, H: Host> Store<'h, H> {
     }
 
     /// Writes `config.json`. An unreadable or newer file on disk is an error, not overwritten.
+    /// A change that would undo sharing or move a share is refused (§6.5).
     pub fn save_config(&mut self, config: Config) -> Result<(), Error> {
-        self.config()?;
         config.check()?;
+        config.check_change(self.config()?)?;
         let bytes = reg::encode(CONFIG_FILE, &config)?;
         self.write(CONFIG_FILE, &bytes)?;
         self.config = Some(config);
+        self.slots.replace(None);
         Ok(())
     }
 
-    /// `counters.json`; a missing file is a new registry.
+    /// Every slot with its share: slot 0 holding everything when the registry is not shared.
+    pub fn slots(&self) -> Result<Vec<(u64, Block)>, Error> {
+        if let Some(slots) = self.slots.try_borrow().ok().and_then(|s| s.clone()) {
+            return Ok(slots);
+        }
+        let slots = match &self.config {
+            Some(config) => config.slots(),
+            None => match self.read(CONFIG_FILE)? {
+                Some(bytes) => reg::decode_config(&bytes)?.slots(),
+                None => vec![(0, Block::WHOLE)],
+            },
+        };
+        if let Ok(mut cached) = self.slots.try_borrow_mut() {
+            *cached = Some(slots.clone());
+        }
+        Ok(slots)
+    }
+
+    /// The share this store issues from: the whole range when the registry is not shared.
+    pub fn block(&self) -> Result<Block, Error> {
+        self.slots()?
+            .into_iter()
+            .find(|(slot, _)| *slot == self.slot)
+            .map(|(_, block)| block)
+            .ok_or(Error::NotWriter)
+    }
+
+    /// The slot whose share holds record `id`, if any.
+    fn slot_of(&self, id: RecordId) -> Result<Option<u64>, Error> {
+        Ok(self.slots()?.into_iter().find_map(|(slot, block)| {
+            let (low, high) = reg::id_range(block);
+            (id >= low && id < high).then_some(slot)
+        }))
+    }
+
+    /// Adds a reservation to the shared registry: no share given later starts before `part`.
+    pub fn reserve(&mut self, part: u64) -> Result<(), Error> {
+        let mut config = self.config()?.clone();
+        let Some(shared) = config.shared.as_mut() else {
+            return Ok(());
+        };
+        if shared.reserved >= part {
+            return Ok(());
+        }
+        shared.reserved = part;
+        self.save_config(config)
+    }
+
+    /// This slot's `counters.json`; a missing file is a new registry.
     pub fn counters(&mut self) -> Result<&mut CountersFile, Error> {
         if self.counters.is_none() {
-            let counters = match self.read(COUNTERS_FILE)? {
+            let path = reg::slot_path(self.slot, COUNTERS_FILE);
+            let counters = match self.read(&path)? {
                 Some(bytes) => reg::decode_counters(&bytes)?,
                 None => CountersFile::new(),
             };
@@ -126,8 +202,32 @@ impl<'h, H: Host> Store<'h, H> {
 
     /// Writes the counters as changed through [`Store::counters`].
     pub fn save_counters(&mut self) -> Result<(), Error> {
+        self.block()?;
         let bytes = reg::encode(COUNTERS_FILE, self.counters()?)?;
-        self.write(COUNTERS_FILE, &bytes)
+        self.write(&reg::slot_path(self.slot, COUNTERS_FILE), &bytes)
+    }
+
+    /// Every shard file that can exist, over every slot, in order.
+    pub fn shard_numbers(&mut self) -> Result<Vec<u64>, Error> {
+        let mut out = Vec::new();
+        for (slot, block) in self.slots()? {
+            let range = if slot == self.slot {
+                self.counters()?.shards_in(block)
+            } else {
+                match self.read(&reg::slot_path(slot, COUNTERS_FILE))? {
+                    Some(bytes) => reg::decode_counters(&bytes)?.shards_in(block),
+                    None => 0..0,
+                }
+            };
+            out.extend(range);
+        }
+        Ok(out)
+    }
+
+    /// Where shard `shard` is kept: under the slot whose share holds its ids.
+    fn shard_file(&self, shard: u64) -> Result<Option<String>, Error> {
+        let slot = self.slot_of(shard * reg::SHARD_SIZE)?;
+        Ok(slot.map(|slot| reg::slot_path(slot, &reg::shard_path(shard))))
     }
 
     fn with_shard<T>(&self, shard: u64, f: impl FnOnce(&mut Shard) -> T) -> Result<T, Error> {
@@ -138,7 +238,11 @@ impl<'h, H: Host> Store<'h, H> {
         match shards.entry(shard) {
             Entry::Occupied(e) => Ok(f(e.into_mut())),
             Entry::Vacant(e) => {
-                let loaded = match self.read(&reg::shard_path(shard))? {
+                let bytes = match self.shard_file(shard)? {
+                    Some(path) => self.read(&path)?,
+                    None => None,
+                };
+                let loaded = match bytes {
                     Some(bytes) => reg::decode_shard(shard, &bytes)?,
                     None => Shard::new(shard),
                 };
@@ -147,15 +251,15 @@ impl<'h, H: Host> Store<'h, H> {
         }
     }
 
-    fn with_bucket<T>(&self, bucket: u64, f: impl FnOnce(&mut IndexBucket) -> T) -> Result<T, Error> {
+    fn with_bucket<T>(&self, slot: u64, bucket: u64, f: impl FnOnce(&mut IndexBucket) -> T) -> Result<T, Error> {
         let mut buckets = self
             .buckets
             .try_borrow_mut()
             .map_err(|_| Error::Storage("the store is busy".into()))?;
-        match buckets.entry(bucket) {
+        match buckets.entry((slot, bucket)) {
             Entry::Occupied(e) => Ok(f(e.into_mut())),
             Entry::Vacant(e) => {
-                let loaded = match self.read(&reg::index_path(bucket))? {
+                let loaded = match self.read(&reg::slot_path(slot, &reg::index_path(bucket)))? {
                     Some(bytes) => reg::decode_bucket(bucket, &bytes)?,
                     None => IndexBucket::new(bucket),
                 };
@@ -171,15 +275,29 @@ impl<'h, H: Host> Store<'h, H> {
 
     pub fn record(&self, id: RecordId) -> Result<Option<Record>, Error> {
         reg::record_path(id)?;
+        if self.slot_of(id)?.is_none() {
+            return Ok(None);
+        }
         self.with_shard(reg::shard_of(id), |s| s.get(id).cloned())
     }
 
-    /// The record with part number `pn`, through the index.
+    /// The record with part number `pn`, through the index of every slot.
     pub fn find(&self, pn: &str) -> Result<Option<Record>, Error> {
-        let id = self.with_bucket(reg::bucket_of(pn), |b| b.entries.get(pn).copied())?;
+        for (slot, _) in self.slots()? {
+            if let Some(record) = self.find_in(slot, pn)? {
+                return Ok(Some(record));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The record with part number `pn` through `slot`'s index. An entry pointing outside the
+    /// slot's share is ignored: only the slot's own writer puts entries there.
+    fn find_in(&self, slot: u64, pn: &str) -> Result<Option<Record>, Error> {
+        let id = self.with_bucket(slot, reg::bucket_of(pn), |b| b.entries.get(pn).copied())?;
         match id {
-            Some(id) => Ok(self.record(id)?.filter(|r| r.pn == pn)),
-            None => Ok(None),
+            Some(id) if self.slot_of(id)? == Some(slot) => Ok(self.record(id)?.filter(|r| r.pn == pn)),
+            _ => Ok(None),
         }
     }
 
@@ -189,34 +307,46 @@ impl<'h, H: Host> Store<'h, H> {
     /// Size limits (spec §6.3) come before any write: a record over [`reg::MAX_RECORD_BYTES`]
     /// is refused before the caches change, and a shard or bucket that would pass the host's
     /// file limit refuses the whole save with nothing written.
+    ///
+    /// In a shared registry only records in this store's share are written: a record another
+    /// member issued is refused, so every file keeps one writer (§6.5).
     pub fn save_records(&mut self, records: &[Record]) -> Result<(), Error> {
+        let mine = self.slot;
+        self.block()?;
         for record in records {
             reg::record_path(record.id)?;
             reg::check_record_size(record)?;
+            if self.slot_of(record.id)? != Some(mine) {
+                return Err(Error::OtherSlot(record.pn.clone()));
+            }
         }
+        let slots = self.slots()?;
         let mut shards = BTreeSet::new();
         let mut buckets = BTreeSet::new();
         for record in records {
             let shard = reg::shard_of(record.id);
             let bucket = reg::bucket_of(&record.pn);
-            let owner = self.with_bucket(bucket, |b| b.entries.get(&record.pn).copied())?;
-            if let Some(owner) = owner.filter(|id| *id != record.id) {
-                // A stale entry (its record is missing or renumbered) is replaced: `find` ignores it.
-                if self.record(owner)?.is_some_and(|r| r.pn == record.pn) {
-                    return Err(Error::DuplicateNumber(record.pn.clone()));
+            for (slot, _) in &slots {
+                let owner = self.with_bucket(*slot, bucket, |b| b.entries.get(&record.pn).copied())?;
+                if let Some(owner) = owner.filter(|id| *id != record.id) {
+                    // A stale entry (its record is missing or renumbered) is replaced: `find`
+                    // ignores it.
+                    if self.record(owner)?.is_some_and(|r| r.pn == record.pn) {
+                        return Err(Error::DuplicateNumber(record.pn.clone()));
+                    }
                 }
             }
             let old_pn = self.with_shard(shard, |s| s.get(record.id).map(|r| r.pn.clone()))?;
             if let Some(old) = old_pn.filter(|old| *old != record.pn) {
                 let old_bucket = reg::bucket_of(&old);
-                self.with_bucket(old_bucket, |b| {
+                self.with_bucket(mine, old_bucket, |b| {
                     if b.entries.get(&old) == Some(&record.id) {
                         b.entries.remove(&old);
                     }
                 })?;
                 buckets.insert(old_bucket);
             }
-            self.with_bucket(bucket, |b| b.entries.insert(record.pn.clone(), record.id))?;
+            self.with_bucket(mine, bucket, |b| b.entries.insert(record.pn.clone(), record.id))?;
             self.with_shard(shard, |s| s.put(record.clone()))?;
             shards.insert(shard);
             buckets.insert(bucket);
@@ -224,14 +354,14 @@ impl<'h, H: Host> Store<'h, H> {
         let mut files = Vec::new();
         for shard in shards {
             files.push((
-                reg::shard_path(shard),
+                reg::slot_path(mine, &reg::shard_path(shard)),
                 self.with_shard(shard, |s| reg::encode_shard(s))??,
             ));
         }
         for bucket in buckets {
             let path = reg::index_path(bucket);
-            let bytes = self.with_bucket(bucket, |b| reg::encode(&path, b))??;
-            files.push((path, bytes));
+            let bytes = self.with_bucket(mine, bucket, |b| reg::encode(&path, b))??;
+            files.push((reg::slot_path(mine, &path), bytes));
         }
         for (path, bytes) in &files {
             self.write(path, bytes)?;

@@ -107,6 +107,36 @@ pub enum Error {
     RecordTooLarge(String),
     /// Saving would make this shard file larger than the host's limit; nothing was written.
     ShardFull(String),
+
+    // Shared mode (§6.5)
+    /// The `shared` section of `config.json` is not valid (the reason is for the log).
+    SharedLayout(String),
+    /// A settings change would move, shrink or reuse a member's share.
+    SharedChange,
+    /// The registry is already shared.
+    AlreadyShared,
+    /// The registry is not shared yet.
+    NotShared,
+    /// A share must be a whole percent from 1 to 99.
+    ShareSize(u64),
+    /// The registry already uses ids or numbers past the owner's share.
+    PastOwnerShare,
+    /// What is left of the ranges is smaller than the share asked for.
+    NoRoom,
+    /// The install ID is already a member, or is the owner.
+    MemberExists(String),
+    /// There is no active member in this slot.
+    UnknownMember(u64),
+    /// The record (by part number) is in another member's share.
+    OtherSlot(String),
+    /// This install cannot write to the registry.
+    NotWriter,
+    /// A number without a running number cannot be kept apart between writers.
+    SharedNeedsSeq,
+    /// The typed number falls in a member's share.
+    InMemberRange(String),
+    /// Members issue numbers only from the counter.
+    MemberTyped,
 }
 
 impl Error {

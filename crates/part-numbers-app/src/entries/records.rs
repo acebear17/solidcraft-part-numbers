@@ -11,7 +11,7 @@ use crate::store::Store;
 use part_numbers_core::record::{
     Action, Interchangeability, LinkMeta, Record, RecordId, RecordType, Stamp, Status, check_text, find_type,
 };
-use part_numbers_core::registry::Config;
+use part_numbers_core::registry::{Config, Placement};
 use part_numbers_core::revision::{self, Revision};
 use part_numbers_core::scheme::{Built, Inputs};
 use part_numbers_core::supersession;
@@ -89,18 +89,21 @@ fn display_name(host: &mut impl Host) -> Result<Option<String>, HostError> {
         .filter(|n| !n.is_empty()))
 }
 
-/// Only the install that owns the registry writes (§6.4). Returns who is writing and when.
-pub(super) fn writer(host: &mut impl Host) -> Result<Stamp, HostError> {
-    match owner::access(host)? {
+/// Only the install that owns the registry writes (§6.4), and the members of a shared registry,
+/// each to its own slot (§6.5). Returns who is writing and when, and the slot written to.
+pub(super) fn writer(host: &mut impl Host) -> Result<(Stamp, u64), HostError> {
+    let slot = match owner::access(host)? {
         Access::NotSetUp => return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
         Access::ReadOnly { .. } => return Err(HostError::invalid("registry", s::ERROR_OWNED_ELSEWHERE)),
-        Access::Owner => {}
-    }
+        Access::Owner => 0,
+        Access::Member { slot, .. } => slot,
+    };
     let by = display_name(host)?.ok_or_else(|| HostError::invalid("display_name", s::ERROR_DISPLAY_NAME))?;
-    Ok(Stamp {
+    let stamp = Stamp {
         at_ms: host.now_ms(),
         by,
-    })
+    };
+    Ok((stamp, slot))
 }
 
 /// What the open design says about itself (§7.1).
@@ -270,30 +273,48 @@ fn issue<H: Host>(
     let scheme_name = request.scheme.as_deref().unwrap_or(&request.rtype.scheme);
     let scheme = config.book.latest(scheme_name)?;
     let lists = &config.book.code_lists;
+    let block = store.block().map_err(|e| store.error(e))?;
     let built: Built = match &request.manual {
         Some(pn) => {
+            if store.slot() != 0 {
+                // A member's numbers all come from its own counter (§6.5).
+                return Err(Error::MemberTyped.into());
+            }
             let built = scheme.parse_manual(lists, &request.rtype.prefix, pn)?;
             if store.find(&built.pn).map_err(|e| store.error(e))?.is_some() {
                 return Err(Error::DuplicateNumber(built.pn).into());
             }
-            let counters = match store.counters() {
-                Ok(c) => c,
-                Err(e) => return Err(store.error(e)),
+            let place = match (&config.shared, &built.seq, scheme.seq_digits()) {
+                (Some(shared), Some((_, seq)), Some(digits)) => shared.place(*seq, digits),
+                _ => Placement::Owner,
             };
-            if let Some((key, seq)) = &built.seq {
-                counters.counters.observe(key, *seq);
+            match place {
+                Placement::Owner => {
+                    let counters = match store.counters() {
+                        Ok(c) => c,
+                        Err(e) => return Err(store.error(e)),
+                    };
+                    if let Some((key, seq)) = &built.seq {
+                        counters.counters.observe(key, *seq);
+                    }
+                }
+                Placement::Member => return Err(Error::InMemberRange(built.pn).into()),
+                Placement::Tail(part) => store.reserve(part + 1).map_err(|e| store.error(e))?,
             }
             built
         }
         None => {
+            if config.shared.is_some() && scheme.seq_digits().is_none() {
+                return Err(Error::SharedNeedsSeq.into());
+            }
             let counters = match store.counters() {
                 Ok(c) => c,
                 Err(e) => return Err(store.error(e)),
             };
-            scheme.issue(lists, &request.inputs, &mut counters.counters)?
+            scheme.issue_in(lists, &request.inputs, &mut counters.counters, block)?
         }
     };
-    let id = match store.counters().and_then(|c| c.take_id()) {
+    let id = match store.counters().and_then(|c| c.take_id_in(block)) {
         Ok(id) => id,
         Err(e) => return Err(store.error(e)),
     };
@@ -347,9 +368,9 @@ pub fn save_as_name(template: &str, record: &Record) -> Result<String, HostError
 
 /// Edit entry: gives the open design a new number (§7.2) and writes it into the design.
 fn assign(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
+    let (stamp, slot) = writer(host)?;
     let info = design_info(host)?.ok_or_else(|| HostError::invalid("design", s::ERROR_NO_DESIGN))?;
-    let mut store = Store::new(host);
+    let mut store = Store::for_slot(host, slot);
     if let Some(id) = info.record_id
         && let Some(record) = store.record(id).map_err(|e| store.error(e))?
         && info.pn.as_deref() == Some(record.pn.as_str())
@@ -388,7 +409,7 @@ fn assign(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
 
 /// Job entry: numbers every component of the open assembly that has no part number (§7.3).
 fn assign_all(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
+    let (stamp, slot) = writer(host)?;
     if host.design_token()?.is_null() {
         return Err(HostError::invalid("design", s::ERROR_NO_DESIGN));
     }
@@ -422,7 +443,7 @@ fn assign_all(host: &mut impl Host, params: &Value) -> Result<Value, HostError> 
     if let Some(p) = params.as_object_mut() {
         p.remove("pn");
     }
-    let mut store = Store::new(host);
+    let mut store = Store::for_slot(host, slot);
     let config = config(&mut store)?;
     let request = Request::from_params(&config, &params, stamp.at_ms)?;
     let mut records = Vec::with_capacity(todo.len());
@@ -461,8 +482,8 @@ fn assign_all(host: &mut impl Host, params: &Value) -> Result<Value, HostError> 
 
 /// Edit entries `revise` and `release`: the next draft, or the release of the latest draft.
 fn revise(host: &mut impl Host, params: &Value, release: bool) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
-    let mut store = Store::new(host);
+    let (stamp, slot) = writer(host)?;
+    let mut store = Store::for_slot(host, slot);
     let mut record = target(&mut store, params)?;
     let config = config(&mut store)?;
     let rtype = record_type(&config, &record.record_type)?;
@@ -522,8 +543,8 @@ fn ids_of<H: Host>(store: &Store<'_, H>, params: &Value, key: &str) -> Result<Ve
 
 /// Edit entry: links old records to their replacements (1→1, 1→many, many→1).
 fn supersede(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
-    let mut store = Store::new(host);
+    let (stamp, slot) = writer(host)?;
+    let mut store = Store::for_slot(host, slot);
     let olds = ids_of(&store, params, "old")?;
     let news = ids_of(&store, params, "new")?;
     let interchangeability = match params["interchangeability"].as_str() {
@@ -544,8 +565,8 @@ fn supersede(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
 
 /// Edit entry: marks a record Obsolete, with or without a replacement.
 fn obsolete(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
-    let mut store = Store::new(host);
+    let (stamp, slot) = writer(host)?;
+    let mut store = Store::for_slot(host, slot);
     let mut record = target(&mut store, params)?;
     supersession::make_obsolete(&mut record, &stamp, &param_text(params, "note").unwrap_or_default())?;
     save(&mut store, std::slice::from_ref(&record))?;
@@ -554,8 +575,8 @@ fn obsolete(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
 
 /// Edit entry: voids a number issued by mistake. The number stays taken.
 fn void(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
-    let mut store = Store::new(host);
+    let (stamp, slot) = writer(host)?;
+    let mut store = Store::for_slot(host, slot);
     let mut record = target(&mut store, params)?;
     supersession::void(&mut record, &stamp, &param_text(params, "reason").unwrap_or_default())?;
     save(&mut store, std::slice::from_ref(&record))?;
@@ -570,8 +591,10 @@ fn take_over(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
     let previous = match owner::access(host)? {
         Access::NotSetUp => return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
         Access::Owner => return Err(HostError::invalid("registry", s::ERROR_ALREADY_OWNER)),
-        Access::ReadOnly { owner } => owner,
+        Access::ReadOnly { owner } => (owner, None),
+        Access::Member { owner, slot } => (owner, Some(slot)),
     };
+    let (previous, member_slot) = previous;
     if params["confirm"].as_bool() != Some(true) {
         return Err(HostError::invalid("confirm", s::ERROR_CONFIRM_TAKE_OVER));
     }
@@ -583,6 +606,16 @@ fn take_over(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
         None => display_name(host)?.ok_or_else(|| HostError::invalid("display_name", s::ERROR_DISPLAY_NAME))?,
     };
     let id = owner::ensure_install_id(host, &name)?;
+    if let Some(slot) = member_slot {
+        // The new owner writes slot 0 from now on; its member share is never written again.
+        let mut store = Store::new(host);
+        let config = store.config().cloned();
+        let mut config = config.map_err(|e| store.error(e))?;
+        if let Some(shared) = config.shared.as_mut() {
+            shared.retire(slot)?;
+        }
+        store.save_config(config).map_err(|e| store.error(e))?;
+    }
     let now = host.now_ms();
     owner::write_owner(host, &id, now)?;
     host.log(Level::Warn, &s::took_over(&previous));
@@ -605,8 +638,8 @@ fn check_file_ref(path: &str) -> Result<(), HostError> {
 
 /// Edit entry: changes a record's free fields. A key that is absent stays; "" or null clears.
 fn edit_record(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
-    let stamp = writer(host)?;
-    let mut store = Store::new(host);
+    let (stamp, slot) = writer(host)?;
+    let mut store = Store::for_slot(host, slot);
     let mut record = target(&mut store, params)?;
     let fields = ["description", "project", "manufacturer", "mpn", "supplier", "file_ref"];
     let mut changed = Vec::new();

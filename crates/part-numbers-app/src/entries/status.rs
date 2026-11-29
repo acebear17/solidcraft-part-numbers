@@ -43,7 +43,7 @@ fn set_up(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
     match owner::folder_access(host)? {
         Access::NotSetUp => {}
         Access::Owner => return Err(HostError::invalid("registry", s::ERROR_ALREADY_SET_UP)),
-        Access::ReadOnly { .. } => {
+        Access::ReadOnly { .. } | Access::Member { .. } => {
             return Err(HostError::invalid("registry", s::ERROR_OWNED_ELSEWHERE));
         }
     }

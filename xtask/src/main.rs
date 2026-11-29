@@ -20,7 +20,7 @@ const ZIP: &str = "part-numbers.zip";
 const PLUGIN_CRATE: &str = "part-numbers-plugin";
 const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// Our own budget; SolidCraft refuses manifests over 64 KiB.
-const MANIFEST_BUDGET: usize = 32 * 1024;
+const MANIFEST_BUDGET: usize = 48 * 1024;
 /// Licences we accept, as SPDX ids (an `OR` needs one alternative made only of these).
 const LICENCES: &[&str] = &[
     "MIT",

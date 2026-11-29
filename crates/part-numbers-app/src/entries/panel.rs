@@ -219,6 +219,7 @@ enum State {
     NotSetUp,
     Owner,
     ReadOnly,
+    Member,
     Offline,
     Unreachable,
 }
@@ -229,6 +230,7 @@ impl State {
             Access::NotSetUp => State::NotSetUp,
             Access::Owner => State::Owner,
             Access::ReadOnly { .. } => State::ReadOnly,
+            Access::Member { .. } => State::Member,
         }
     }
 
@@ -237,6 +239,7 @@ impl State {
             State::NotSetUp => "not_set_up",
             State::Owner => "owner",
             State::ReadOnly => "read_only",
+            State::Member => "member",
             State::Offline => "offline",
             State::Unreachable => "unreachable",
         }
@@ -247,6 +250,7 @@ impl State {
             State::NotSetUp => s::STATUS_NOT_SET_UP,
             State::Owner => s::STATUS_READY,
             State::ReadOnly => s::STATUS_READ_ONLY,
+            State::Member => s::STATUS_MEMBER,
             State::Offline => s::STATUS_OFFLINE,
             State::Unreachable => s::STATUS_UNREACHABLE,
         }
@@ -318,7 +322,7 @@ pub fn render<H: Host>(store: &mut Store<'_, H>, known: Known) -> Result<Shown, 
         rows.push((s::STATUS_RESULTS, text.as_str()));
     }
     cells.item_values(ui::STATUS_BIND, &rows);
-    let registry = matches!(state, State::Owner | State::ReadOnly);
+    let registry = matches!(state, State::Owner | State::ReadOnly | State::Member);
     let design = match known.design {
         Some(rows) => rows,
         None => design::auto_rows(store, registry),
@@ -366,10 +370,10 @@ fn registry_view<H: Host>(
 ) -> Result<(usize, bool), HostError> {
     let config = store.config().cloned();
     let config = config.map_err(|e| store.error(e))?;
-    let shards = store.counters().map(|c| c.shard_count());
+    let shards = store.shard_numbers();
     let shards = shards.map_err(|e| store.error(e))?;
     let mut records = Vec::new();
-    for shard in 0..shards {
+    for shard in shards {
         records.extend(store.shard(shard).map_err(|e| store.error(e))?);
     }
 

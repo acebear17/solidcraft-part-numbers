@@ -58,6 +58,7 @@ fn apply(
         Ok(Access::Owner) => {}
         Ok(Access::NotSetUp) => return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
         Ok(Access::ReadOnly { .. }) => return Err(HostError::invalid("registry", s::ERROR_OWNED_ELSEWHERE)),
+        Ok(Access::Member { .. }) => return Err(HostError::invalid("registry", s::ERROR_OWNER_ONLY)),
         Err(e) if panel::unreachable(&e) => return Err(HostError::invalid("registry", s::ERROR_OFFLINE)),
         Err(e) => return Err(e),
     }

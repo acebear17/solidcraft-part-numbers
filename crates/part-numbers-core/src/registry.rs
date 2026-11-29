@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::counters::Counters;
+use crate::counters::{BLOCK_PARTS, Block, Counters, part_of};
 use crate::error::{Error, Result};
 use crate::record::{Record, RecordId, RecordType, Status, check_types, default_types};
 use crate::revision::RevisionRules;
@@ -21,6 +21,11 @@ use crate::scheme::SchemeBook;
 /// The format version every file is written with. Bump it (and add a migration step, a JSON
 /// Schema in `schema/` and an old-version fixture) whenever a file's shape changes.
 pub const SCHEMA_VERSION: u64 = 1;
+
+/// The version of a `config.json` that has a `shared` section (§6.5). Only that file uses it,
+/// so a registry that is not shared keeps every byte of version 1, and an older plugin refuses
+/// a shared registry instead of writing to it without knowing the shares.
+pub const SHARED_CONFIG_VERSION: u64 = 2;
 
 pub const CONFIG_FILE: &str = "config.json";
 pub const COUNTERS_FILE: &str = "counters.json";
@@ -57,6 +62,26 @@ pub fn record_path(id: RecordId) -> Result<String> {
     Ok(shard_path(shard_of(id)))
 }
 
+/// Ids per thousandth of the id range: block boundaries are whole shards.
+pub const IDS_PER_PART: u64 = MAX_RECORDS / BLOCK_PARTS;
+/// Members a shared registry can have over its life, retired ones included.
+pub const MAX_MEMBERS: usize = 64;
+
+/// Where a slot keeps `file`: slot 0 (the owner) at the folder root as before, slot `k` under
+/// `slots/k/` with the same layout (§6.5).
+pub fn slot_path(slot: u64, file: &str) -> String {
+    if slot == 0 {
+        file.to_owned()
+    } else {
+        format!("slots/{slot}/{file}")
+    }
+}
+
+/// The internal ids of `block`, as `[low, high)`.
+pub fn id_range(block: Block) -> (RecordId, RecordId) {
+    (block.first * IDS_PER_PART, block.end.min(BLOCK_PARTS) * IDS_PER_PART)
+}
+
 /// The index bucket of a part number. Stable across versions: changing it is a format change.
 pub fn bucket_of(pn: &str) -> u64 {
     crate::ids::fnv1a(pn.as_bytes(), 0) % INDEX_BUCKETS
@@ -78,6 +103,227 @@ pub struct Config {
     /// Save As file-name template (§7.2), such as `{pn}_{rev}_{description}`. `None` is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub save_as_template: Option<String>,
+    /// Shared mode (§6.5): who else writes and which share of the ranges each one issues from.
+    /// `None` for a registry with one writer, and then not written at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared: Option<Shared>,
+}
+
+/// The `shared` section of `config.json`. Only the owner writes it. Shares are thousandths of
+/// every range: internal ids and each counter's running numbers. Slot 0 is the owner, with
+/// `[0, owner_end)`; member slots follow in the order they were added. Shares are append-only:
+/// once given, a share never moves, shrinks or goes to anyone else, even after its member is
+/// retired.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shared {
+    pub owner_end: u64,
+    #[serde(default)]
+    pub members: Vec<Member>,
+    /// Numbers below this thousandth are taken by numbers the owner entered by hand or
+    /// imported past every share; new shares start after it.
+    #[serde(default)]
+    pub reserved: u64,
+}
+
+/// One member of a shared registry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Member {
+    pub slot: u64,
+    pub install_id: String,
+    pub name: String,
+    pub first: u64,
+    pub end: u64,
+    #[serde(default)]
+    pub retired: bool,
+}
+
+impl Member {
+    pub fn block(&self) -> Block {
+        Block {
+            first: self.first,
+            end: self.end,
+        }
+    }
+}
+
+/// Where a number entered by hand falls in a shared registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Placement {
+    /// In the owner's share: the owner's counter observes it.
+    Owner,
+    /// In a member's share (retired ones too): refused.
+    Member,
+    /// Past every share, in this thousandth: reserved, so no later share covers it.
+    Tail(u64),
+}
+
+impl Shared {
+    pub fn new(owner_end: u64) -> Self {
+        Self {
+            owner_end,
+            members: Vec::new(),
+            reserved: 0,
+        }
+    }
+
+    pub fn owner_block(&self) -> Block {
+        Block {
+            first: 0,
+            end: self.owner_end,
+        }
+    }
+
+    /// The share of `slot`, retired members included.
+    pub fn block(&self, slot: u64) -> Option<Block> {
+        if slot == 0 {
+            return Some(self.owner_block());
+        }
+        let index = usize::try_from(slot - 1).ok()?;
+        self.members.get(index).map(Member::block)
+    }
+
+    /// Every slot with its share, the owner first.
+    pub fn slots(&self) -> Vec<(u64, Block)> {
+        let mut out = vec![(0, self.owner_block())];
+        out.extend(self.members.iter().map(|m| (m.slot, m.block())));
+        out
+    }
+
+    /// The active member with `install_id`.
+    pub fn member(&self, install_id: &str) -> Option<&Member> {
+        self.members.iter().find(|m| !m.retired && m.install_id == install_id)
+    }
+
+    /// Where the next share starts.
+    pub fn next_free(&self) -> u64 {
+        let last = self.members.last().map_or(0, |m| m.end);
+        self.owner_end.max(last).max(self.reserved)
+    }
+
+    /// Adds a member with `share` thousandths and returns its slot.
+    pub fn add(&mut self, install_id: &str, name: &str, share: u64) -> Result<u64> {
+        if self.member(install_id).is_some() {
+            return Err(Error::MemberExists(install_id.into()));
+        }
+        if self.members.len() >= MAX_MEMBERS {
+            return Err(Error::NoRoom);
+        }
+        let first = self.next_free();
+        let end = first.checked_add(share).ok_or(Error::NoRoom)?;
+        if share == 0 || end > BLOCK_PARTS {
+            return Err(Error::NoRoom);
+        }
+        let slot = self.members.len() as u64 + 1;
+        self.members.push(Member {
+            slot,
+            install_id: install_id.into(),
+            name: name.into(),
+            first,
+            end,
+            retired: false,
+        });
+        Ok(slot)
+    }
+
+    /// Retires the active member in `slot`: its share is never written or given again.
+    pub fn retire(&mut self, slot: u64) -> Result<()> {
+        let member = usize::try_from(slot.wrapping_sub(1))
+            .ok()
+            .and_then(|i| self.members.get_mut(i))
+            .filter(|m| !m.retired)
+            .ok_or(Error::UnknownMember(slot))?;
+        member.retired = true;
+        Ok(())
+    }
+
+    /// Where typed running number `seq` (with `digits` digits) falls.
+    pub fn place(&self, seq: u64, digits: u8) -> Placement {
+        if self.owner_block().holds_seq(seq, digits) {
+            return Placement::Owner;
+        }
+        if self.members.iter().any(|m| m.block().holds_seq(seq, digits)) {
+            return Placement::Member;
+        }
+        Placement::Tail(part_of(seq, digits))
+    }
+
+    pub fn check(&self) -> Result<()> {
+        let bad = |reason: &str| Err(Error::SharedLayout(reason.into()));
+        if self.owner_end == 0 || self.owner_end >= BLOCK_PARTS {
+            return bad("the owner's share is out of range");
+        }
+        if self.reserved > BLOCK_PARTS {
+            return bad("reserved is out of range");
+        }
+        if self.members.len() > MAX_MEMBERS {
+            return bad("too many members");
+        }
+        let mut at = self.owner_end;
+        for (i, m) in self.members.iter().enumerate() {
+            if m.slot != i as u64 + 1 {
+                return bad("member slots must count up from 1");
+            }
+            if m.first < at || m.end <= m.first || m.end > BLOCK_PARTS {
+                return bad("member shares must follow each other without overlapping");
+            }
+            if !crate::ids::is_install_id(&m.install_id) {
+                return bad("a member's install_id is malformed");
+            }
+            if m.name.trim().is_empty() {
+                return bad("a member needs a name");
+            }
+            crate::record::check_text(&m.name)?;
+            let twice = self.members[..i]
+                .iter()
+                .any(|o| !o.retired && !m.retired && o.install_id == m.install_id);
+            if twice {
+                return bad("an install is an active member twice");
+            }
+            at = m.end;
+        }
+        Ok(())
+    }
+
+    /// Refuses a change that is not append-only: the owner's share stays, every member keeps
+    /// its slot, install, name and share, a member is only ever retired, and `reserved` only
+    /// grows.
+    pub fn check_change(&self, old: &Shared) -> Result<()> {
+        let kept = self.owner_end == old.owner_end
+            && self.reserved >= old.reserved
+            && self.members.len() >= old.members.len()
+            && old.members.iter().zip(&self.members).all(|(o, n)| {
+                o.slot == n.slot
+                    && o.install_id == n.install_id
+                    && o.name == n.name
+                    && o.first == n.first
+                    && o.end == n.end
+                    && (n.retired || !o.retired)
+            });
+        if kept { Ok(()) } else { Err(Error::SharedChange) }
+    }
+}
+
+/// Refuses to share a registry whose ids or running numbers already reach past `owner_end`
+/// thousandths: those would fall in a member's share. Counter keys start with the scheme name;
+/// a key whose scheme no longer exists issues nothing and is skipped.
+pub fn check_owner_share(owner_end: u64, counters: &CountersFile, book: &SchemeBook) -> Result<()> {
+    let block = Block {
+        first: 0,
+        end: owner_end,
+    };
+    if counters.next_id > id_range(block).1 {
+        return Err(Error::PastOwnerShare);
+    }
+    for (key, &last) in &counters.counters.0 {
+        let name = key.split('/').next().unwrap_or_default();
+        let Some(digits) = book.latest(name).ok().and_then(|s| s.seq_digits()) else {
+            continue;
+        };
+        if last >= block.seq_range(digits).1 {
+            return Err(Error::PastOwnerShare);
+        }
+    }
+    Ok(())
 }
 
 impl Config {
@@ -89,10 +335,21 @@ impl Config {
             types: default_types(),
             revisions: RevisionRules::default(),
             save_as_template: None,
+            shared: None,
         }
     }
 
     pub fn check(&self) -> Result<()> {
+        match (&self.shared, self.schema_version) {
+            (None, SCHEMA_VERSION) => {}
+            (Some(shared), SHARED_CONFIG_VERSION) => shared.check()?,
+            (None, _) => {
+                return Err(Error::bad_file(CONFIG_FILE, "schema_version 2 needs a shared section"));
+            }
+            (Some(_), _) => {
+                return Err(Error::bad_file(CONFIG_FILE, "a shared section needs schema_version 2"));
+            }
+        }
         self.book.check()?;
         check_types(&self.types)?;
         self.book.check_types(&self.types)?;
@@ -101,6 +358,22 @@ impl Config {
             crate::record::check_text(t)?;
         }
         Ok(())
+    }
+
+    /// Refuses a settings change that would undo sharing or break the shares (§6.5).
+    pub fn check_change(&self, old: &Config) -> Result<()> {
+        match (&old.shared, &self.shared) {
+            (None, _) => Ok(()),
+            (Some(_), None) => Err(Error::SharedChange),
+            (Some(old), Some(new)) => new.check_change(old),
+        }
+    }
+
+    /// This registry's slots and shares: slot 0 holding everything when it is not shared.
+    pub fn slots(&self) -> Vec<(u64, Block)> {
+        self.shared
+            .as_ref()
+            .map_or_else(|| vec![(0, Block::WHOLE)], Shared::slots)
     }
 }
 
@@ -144,6 +417,26 @@ impl CountersFile {
         }
         self.next_id = id + 1;
         Ok(id)
+    }
+
+    /// Hands out the next internal id from `block`.
+    pub fn take_id_in(&mut self, block: Block) -> Result<RecordId> {
+        let (low, high) = id_range(block);
+        let id = self.next_id.max(low);
+        if id >= high || id >= MAX_RECORDS {
+            return Err(Error::RegistryFull);
+        }
+        self.next_id = id + 1;
+        Ok(id)
+    }
+
+    /// The shard files that can exist for a slot with `block`.
+    pub fn shards_in(&self, block: Block) -> std::ops::Range<u64> {
+        let (low, _) = id_range(block);
+        if self.next_id <= low {
+            return 0..0;
+        }
+        shard_of(low)..self.next_id.div_ceil(SHARD_SIZE)
     }
 
     /// How many shard files can exist (shards `0..shard_count()`).
@@ -291,6 +584,7 @@ impl CachedRow {
 pub fn migrate(file: &str, version: u64, value: Value) -> Result<Value> {
     match version {
         SCHEMA_VERSION => Ok(value),
+        SHARED_CONFIG_VERSION if file == CONFIG_FILE => Ok(value),
         0 => Err(Error::bad_file(file, "schema_version 0 is not a version")),
         newer => Err(Error::NewerFile {
             file: file.into(),
@@ -627,5 +921,153 @@ mod tests {
         let mut r = record(1, "PRT-00001");
         r.description = Some("é".repeat(200));
         assert_eq!(CachedRow::of(&r).description.chars().count(), CACHE_DESCRIPTION);
+    }
+
+    const A: &str = "0123456789abcdef0123456789abcdef";
+    const B: &str = "fedcba9876543210fedcba9876543210";
+
+    fn shared_config() -> Config {
+        let mut config = Config::new();
+        config.schema_version = SHARED_CONFIG_VERSION;
+        config.shared = Some(Shared::new(500));
+        config
+    }
+
+    #[test]
+    fn slot_paths_keep_slot_zero_at_the_root() {
+        assert_eq!(slot_path(0, COUNTERS_FILE), "counters.json");
+        assert_eq!(slot_path(0, &shard_path(0)), "records/000000-000499.json");
+        assert_eq!(slot_path(3, COUNTERS_FILE), "slots/3/counters.json");
+        assert_eq!(slot_path(3, &index_path(63)), "slots/3/index/3f.json");
+        assert_eq!(id_range(Block::WHOLE), (0, MAX_RECORDS));
+        assert_eq!(id_range(Block { first: 500, end: 600 }), (500_000, 600_000));
+        assert_eq!(IDS_PER_PART % SHARD_SIZE, 0);
+    }
+
+    #[test]
+    fn ids_come_from_the_block() {
+        let block = Block { first: 1, end: 2 };
+        let mut c = CountersFile::new();
+        assert_eq!(c.shards_in(block), 0..0);
+        assert_eq!(c.take_id_in(block).unwrap(), 1000);
+        assert_eq!(c.take_id_in(block).unwrap(), 1001);
+        assert_eq!(c.shards_in(block), 2..3);
+        c.next_id = 1999;
+        assert_eq!(c.take_id_in(block).unwrap(), 1999);
+        assert_eq!(c.take_id_in(block), Err(Error::RegistryFull));
+        let mut c = CountersFile::new();
+        assert_eq!(c.take_id_in(Block::WHOLE).unwrap(), 0);
+        assert_eq!(c.shards_in(Block::WHOLE), 0..1);
+    }
+
+    #[test]
+    fn shares_are_append_only() {
+        let mut shared = Shared::new(500);
+        assert_eq!(shared.add(A, "ACME bench 2", 100).unwrap(), 1);
+        assert_eq!(shared.add(A, "again", 100), Err(Error::MemberExists(A.into())));
+        assert_eq!(shared.add(B, "ACME bench 3", 300).unwrap(), 2);
+        assert_eq!(shared.block(1), Some(Block { first: 500, end: 600 }));
+        assert_eq!(shared.block(2), Some(Block { first: 600, end: 900 }));
+        assert_eq!(shared.block(3), None);
+        assert_eq!(shared.add("1".repeat(32).as_str(), "big", 101), Err(Error::NoRoom));
+        shared.check().unwrap();
+
+        let old = shared.clone();
+        shared.retire(1).unwrap();
+        assert_eq!(shared.retire(1), Err(Error::UnknownMember(1)));
+        assert_eq!(shared.retire(0), Err(Error::UnknownMember(0)));
+        assert_eq!(shared.member(A), None);
+        assert_eq!(shared.block(1), Some(Block { first: 500, end: 600 }));
+        shared.check_change(&old).unwrap();
+        // A retired member's share is never given again: a new share starts after the last.
+        assert_eq!(shared.add(A, "ACME bench 2", 50).unwrap(), 3);
+        assert_eq!(shared.block(3), Some(Block { first: 900, end: 950 }));
+        shared.check().unwrap();
+
+        let mut moved = shared.clone();
+        moved.members[0].end = 550;
+        assert_eq!(moved.check_change(&shared), Err(Error::SharedChange));
+        let mut back = shared.clone();
+        back.members[0].retired = false;
+        assert_eq!(back.check_change(&shared), Err(Error::SharedChange));
+        let mut dropped = shared.clone();
+        dropped.members.pop();
+        assert_eq!(dropped.check_change(&shared), Err(Error::SharedChange));
+        let mut grown = shared.clone();
+        grown.owner_end = 600;
+        assert_eq!(grown.check_change(&shared), Err(Error::SharedChange));
+    }
+
+    #[test]
+    fn typed_numbers_are_placed() {
+        let mut shared = Shared::new(500);
+        shared.add(A, "ACME bench 2", 100).unwrap();
+        assert_eq!(shared.place(42, 5), Placement::Owner);
+        assert_eq!(shared.place(55_000, 5), Placement::Member);
+        assert_eq!(shared.place(77_000, 5), Placement::Tail(770));
+        shared.reserved = 771;
+        assert_eq!(shared.next_free(), 771);
+    }
+
+    #[test]
+    fn shared_layout_is_checked() {
+        let mut shared = Shared::new(500);
+        shared.add(A, "ACME bench 2", 100).unwrap();
+        let mut overlap = shared.clone();
+        overlap.members[0].first = 400;
+        assert!(matches!(overlap.check(), Err(Error::SharedLayout(_))));
+        let mut slot = shared.clone();
+        slot.members[0].slot = 2;
+        assert!(matches!(slot.check(), Err(Error::SharedLayout(_))));
+        let mut id = shared.clone();
+        id.members[0].install_id = "ACME".into();
+        assert!(matches!(id.check(), Err(Error::SharedLayout(_))));
+        assert!(matches!(Shared::new(0).check(), Err(Error::SharedLayout(_))));
+        assert!(matches!(Shared::new(1000).check(), Err(Error::SharedLayout(_))));
+    }
+
+    #[test]
+    fn sharing_needs_room_for_the_owner() {
+        let book = SchemeBook::presets();
+        let mut counters = CountersFile::new();
+        counters.next_id = 120;
+        counters.counters.observe("Simple", 120);
+        check_owner_share(500, &counters, &book).unwrap();
+        counters.counters.observe("Simple", 50_000);
+        assert_eq!(check_owner_share(500, &counters, &book), Err(Error::PastOwnerShare));
+        let mut counters = CountersFile::new();
+        counters.next_id = 500_001;
+        assert_eq!(check_owner_share(500, &counters, &book), Err(Error::PastOwnerShare));
+        // A counter of a scheme that no longer exists is skipped.
+        let mut counters = CountersFile::new();
+        counters.counters.observe("Gone", 99_999);
+        check_owner_share(500, &counters, &book).unwrap();
+    }
+
+    #[test]
+    fn shared_config_round_trips_and_pairs_with_its_version() {
+        let mut config = shared_config();
+        config.shared.as_mut().unwrap().add(A, "ACME bench 2", 100).unwrap();
+        let bytes = encode(CONFIG_FILE, &config).unwrap();
+        assert_eq!(decode_config(&bytes).unwrap(), config);
+
+        let plain = encode(CONFIG_FILE, &Config::new()).unwrap();
+        let plain = String::from_utf8(plain).unwrap();
+        assert!(!plain.contains("\"shared\":"), "{plain}");
+
+        let mut wrong = config.clone();
+        wrong.schema_version = SCHEMA_VERSION;
+        assert!(wrong.check().is_err());
+        let mut wrong = Config::new();
+        wrong.schema_version = SHARED_CONFIG_VERSION;
+        assert!(wrong.check().is_err());
+        // Only config.json has a version 2.
+        let counters = br#"{"schema_version":2,"next_id":0}"#;
+        assert!(matches!(decode_counters(counters), Err(Error::NewerFile { .. })));
+
+        assert_eq!(config.check_change(&Config::new()), Ok(()));
+        assert_eq!(Config::new().check_change(&config), Err(Error::SharedChange));
+        assert_eq!(Config::new().slots(), vec![(0, Block::WHOLE)]);
+        assert_eq!(config.slots().len(), 2);
     }
 }

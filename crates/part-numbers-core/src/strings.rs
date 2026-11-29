@@ -23,6 +23,20 @@ pub const ERROR_DISPLAY_NAME: &str = "enter a display name";
 pub const ERROR_ALREADY_SET_UP: &str = "this registry is already set up here";
 pub const ERROR_OWNED_ELSEWHERE: &str = "another install owns this registry; use Take over registry";
 
+// Shared registry (§6.5): the owner gives other installs their own share to write.
+pub const STATUS_MEMBER: &str = "Member of a shared registry";
+pub const ERROR_OWNER_ONLY: &str = "only the owner of the registry can do this";
+pub const ERROR_CONFIRM_RETIRE: &str =
+    "a retired member can never write again and its share is never reused; confirm to retire it";
+pub const ERROR_MEMBER_NAME: &str = "enter the member's name";
+pub const ERROR_MEMBER_INSTALL_ID: &str = "enter the install ID shown by Show install ID on the member's computer";
+pub const ERROR_SLOT: &str = "enter the member's slot number";
+
+/// The log line of Show install ID.
+pub fn install_id_line(id: &str) -> String {
+    format!("This computer's install ID: {id}")
+}
+
 // Default record types (§2.1). Written into a new registry's config; users may rename them.
 pub const TYPE_PART: &str = "Part";
 pub const TYPE_ASSEMBLY: &str = "Assembly";
@@ -253,6 +267,29 @@ impl core::fmt::Display for crate::error::Error {
             E::ShardFull(file) => write!(
                 f,
                 "registry file {file} would be larger than 1 MiB, so the change was not saved"
+            ),
+            E::SharedLayout(reason) => write!(f, "the shared-registry settings cannot be read: {reason}"),
+            E::SharedChange => f.write_str("a member's share cannot be moved, shrunk or given to someone else"),
+            E::AlreadyShared => f.write_str("the registry is already shared"),
+            E::NotShared => f.write_str("share the registry first"),
+            E::ShareSize(p) => write!(f, "a share must be a whole percent from 1 to 99, not {p}"),
+            E::PastOwnerShare => f.write_str(
+                "the registry already uses ids or running numbers past that share; give the owner a larger share",
+            ),
+            E::NoRoom => f.write_str("there is not enough room left for that share; pick a smaller one"),
+            E::MemberExists(id) => write!(f, "install {id} already writes to this registry"),
+            E::UnknownMember(slot) => write!(f, "there is no active member in slot {slot}"),
+            E::OtherSlot(pn) => write!(
+                f,
+                "{pn} was issued by another member of the shared registry; ask them to change it"
+            ),
+            E::NotWriter => f.write_str("this computer cannot write to the registry"),
+            E::SharedNeedsSeq => {
+                f.write_str("a shared registry issues only numbers with a running number; this scheme has none")
+            }
+            E::InMemberRange(pn) => write!(f, "{pn} falls in a member's share of the shared registry"),
+            E::MemberTyped => f.write_str(
+                "members of a shared registry take numbers from the counter; ask the owner to enter or import this one",
             ),
         }
     }

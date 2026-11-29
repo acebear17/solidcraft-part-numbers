@@ -665,6 +665,103 @@
           "type": "object",
           "properties": {}
         }
+      },
+      {
+        "name": "share-registry",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Share registry"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "share"
+          ],
+          "properties": {
+            "share": {
+              "type": "integer",
+              "title": "Your share, in percent",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "add-member",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Add member"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "install_id",
+            "name",
+            "share"
+          ],
+          "properties": {
+            "install_id": {
+              "type": "string",
+              "title": "Install ID"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "share": {
+              "type": "integer",
+              "title": "Share, in percent",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "retire-member",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Retire member"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "slot",
+            "confirm"
+          ],
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "title": "Slot",
+              "minimum": 1
+            },
+            "confirm": {
+              "type": "boolean",
+              "title": "Retire for good"
+            }
+          }
+        }
+      },
+      {
+        "name": "install-id",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Show install ID"
+          }
+        ],
+        "input_schema": {
+          "type": "object"
+        }
       }
     ],
     "ribbon_groups": [
@@ -690,7 +787,11 @@
           "save-settings",
           "edit-types",
           "edit-scheme",
-          "edit-code-list"
+          "edit-code-list",
+          "share-registry",
+          "add-member",
+          "retire-member",
+          "install-id"
         ]
       },
       {

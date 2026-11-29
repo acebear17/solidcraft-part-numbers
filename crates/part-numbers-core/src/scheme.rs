@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::codes::{self, Code, CodeList, CodeStatus};
-use crate::counters::Counters;
+use crate::counters::{Block, Counters};
 use crate::error::{Error, Result};
 use crate::record::{RecordType, SchemeRef, check_types};
 use crate::strings;
@@ -367,15 +367,16 @@ impl Scheme {
         }
     }
 
-    fn seq_digits(&self) -> Option<u8> {
+    /// Digits of the running number, or `None` for a scheme without one.
+    pub fn seq_digits(&self) -> Option<u8> {
         self.segments.iter().find_map(|s| match s {
             Segment::Seq { digits } => Some(*digits),
             _ => None,
         })
     }
 
-    /// Builds a number. `seq` gives the running number, or `None` to read it from `counters`.
-    fn build(&self, lists: &[CodeList], inputs: &Inputs, counters: &Counters) -> Result<Built> {
+    /// Builds a number, reading the running number from `counters` within `block`.
+    fn build(&self, lists: &[CodeList], inputs: &Inputs, counters: &Counters, block: Block) -> Result<Built> {
         let mut texts: Vec<String> = Vec::with_capacity(self.segments.len());
         let mut code_values = inputs.codes.iter();
         let mut free_values = inputs.free.iter();
@@ -444,7 +445,7 @@ impl Scheme {
             };
             if let (true, Some(digits)) = (seq_at == Some(i), self.seq_digits()) {
                 let key = self.counter_key(&codes_before_seq);
-                let n = counters.peek(&key, digits)?;
+                let n = counters.peek_in(&key, digits, block)?;
                 let padded = format!("{n:0width$}", width = usize::from(digits));
                 texts.push(padded);
                 seq = Some((key, n));
@@ -461,14 +462,30 @@ impl Scheme {
 
     /// The number the next issue would get, without taking it.
     pub fn preview(&self, lists: &[CodeList], inputs: &Inputs, counters: &Counters) -> Result<Built> {
-        self.build(lists, inputs, counters)
+        self.build(lists, inputs, counters, Block::WHOLE)
+    }
+
+    /// The number the next issue from `block` would get, without taking it.
+    pub fn preview_in(&self, lists: &[CodeList], inputs: &Inputs, counters: &Counters, block: Block) -> Result<Built> {
+        self.build(lists, inputs, counters, block)
     }
 
     /// Issues a number: builds it, then takes the running number. On error nothing changes.
     pub fn issue(&self, lists: &[CodeList], inputs: &Inputs, counters: &mut Counters) -> Result<Built> {
-        let built = self.build(lists, inputs, counters)?;
+        self.issue_in(lists, inputs, counters, Block::WHOLE)
+    }
+
+    /// Issues a number with its running number taken from `block` (spec §6.5).
+    pub fn issue_in(
+        &self,
+        lists: &[CodeList],
+        inputs: &Inputs,
+        counters: &mut Counters,
+        block: Block,
+    ) -> Result<Built> {
+        let built = self.build(lists, inputs, counters, block)?;
         if let (Some((key, _)), Some(digits)) = (&built.seq, self.seq_digits()) {
-            counters.take(key, digits)?;
+            counters.take_in(key, digits, block)?;
         }
         Ok(built)
     }
