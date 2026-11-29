@@ -468,3 +468,56 @@ pub fn results_count(n: usize, more: bool) -> String {
         format!("{n} found")
     }
 }
+
+// Check registry (§9.2): a read-only scan of every slot's files.
+pub const BUTTON_CHECK_REGISTRY: &str = "Check registry";
+pub const CHECK_FINE: &str = "Registry looks fine.";
+pub const CHECK_TOO_LARGE: &str = "larger than 1 MiB";
+pub const ERROR_CHECK_OFFLINE: &str = "the registry folder cannot be reached, so it cannot be checked";
+
+/// A registry file the check could not read.
+pub fn check_bad_file(file: &str, reason: &str) -> String {
+    format!("{file}: cannot be read ({reason})")
+}
+
+/// Why a file from a newer plugin cannot be read.
+pub fn check_newer_file(version: u64) -> String {
+    format!("written by a newer version of this plugin (format {version})")
+}
+
+pub fn check_duplicate_number(pn: &str) -> String {
+    format!("{pn}: number used by more than one record")
+}
+
+pub fn check_duplicate_id(id: u64) -> String {
+    format!("record {id}: stored more than once")
+}
+
+pub fn check_outside_share(pn: &str) -> String {
+    format!("{pn}: outside its share")
+}
+
+pub fn check_counter_behind(file: &str, pn: &str) -> String {
+    format!("{file}: counter is behind {pn}")
+}
+
+pub fn check_missing_link(pn: &str, id: u64) -> String {
+    format!("{pn}: links to record {id}, which does not exist")
+}
+
+pub fn check_loop(pn: &str) -> String {
+    format!("{pn}: replacement chain loops")
+}
+
+pub fn check_index_without_record(file: &str, pn: &str) -> String {
+    format!("{file}: {pn} has no record")
+}
+
+pub fn check_not_indexed(file: &str, pn: &str) -> String {
+    format!("{pn}: missing from {file}")
+}
+
+/// The last report line when the list was cut short.
+pub fn check_more(n: usize) -> String {
+    format!("{n} more problems not shown")
+}
