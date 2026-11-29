@@ -2,6 +2,7 @@
 //!
 //! Every failure says what to run or change to fix it.
 
+mod icons;
 mod release;
 mod schema;
 mod zip;
@@ -442,17 +443,53 @@ fn check_manifest() -> Result {
         }
     }
 
+    let icon_files = icon_files()?;
+    let sizes: Vec<(String, usize)> = icon_files.iter().map(|(n, b)| (n.clone(), b.len())).collect();
+    problems.extend(icons::problems(&icons::referenced(&manifest), &sizes));
+
     if problems.is_empty() {
         println!(
-            "{} ok: {} entries, {} bytes",
+            "{} ok: {} entries, {} icons, {} bytes",
             path.display(),
             declared.len(),
+            icon_files.len(),
             text.len()
         );
         Ok(())
     } else {
         Err(format!("{}:\n  {}", path.display(), problems.join("\n  ")))
     }
+}
+
+/// The ribbon icons as (`icons/<name>.svg`, bytes), sorted by name. Only `.svg` files count;
+/// anything else in the folder is an error, so nothing ships by accident.
+fn icon_files() -> Result<Vec<(String, Vec<u8>)>> {
+    let dir = root().join(PACKAGE).join(icons::DIR);
+    let mut out = Vec::new();
+    let read = match fs::read_dir(&dir) {
+        Ok(read) => read,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(format!("{}: {e}", dir.display())),
+    };
+    for item in read {
+        let path = item.map_err(|e| format!("{}: {e}", dir.display()))?.path();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| format!("{}: name is not UTF-8", path.display()))?
+            .to_owned();
+        if !path.is_file() || !name.ends_with(".svg") {
+            return Err(format!(
+                "{}: only .svg files belong in {PACKAGE}/{}/",
+                path.display(),
+                icons::DIR
+            ));
+        }
+        let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        out.push((format!("{}/{name}", icons::DIR), bytes));
+    }
+    out.sort();
+    Ok(out)
 }
 
 fn write_manifest() -> Result {
@@ -471,12 +508,16 @@ fn save_json(path: &Path, value: &Value) -> Result {
 
 fn package() -> Result {
     let dir = root().join(PACKAGE);
-    let mut files = Vec::new();
+    let mut owned = Vec::new();
     for name in ["plugin.json", MODULE] {
         let bytes = fs::read(dir.join(name))
             .map_err(|e| format!("{PACKAGE}/{name}: {e}\nfix: run `cargo xtask build` first"))?;
-        files.push((name, bytes));
+        owned.push((name.to_owned(), bytes));
     }
+    let icon_files = icon_files()?;
+    let icon_names: Vec<String> = icon_files.iter().map(|(n, _)| n.clone()).collect();
+    owned.extend(icon_files);
+    let files: Vec<(&str, Vec<u8>)> = owned.iter().map(|(n, b)| (n.as_str(), b.clone())).collect();
     let archive = zip::build(&files)?;
     let dist = root().join("dist");
     fs::create_dir_all(&dist).map_err(|e| format!("dist/: {e}"))?;
@@ -484,7 +525,7 @@ fn package() -> Result {
     fs::write(&out, &archive).map_err(|e| format!("{}: {e}", out.display()))?;
     let info = zip::inspect(&out)?;
     let version = workspace_version()?;
-    let problems = zip::package_problems(&info, PACKAGE, MODULE, &version);
+    let problems = zip::package_problems(&info, PACKAGE, MODULE, &icon_names, &version);
     if !problems.is_empty() {
         return Err(format!(
             "{} does not install as a SolidCraft plugin:\n  {}\nfix: see package() in xtask/src/main.rs",

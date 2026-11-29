@@ -123,7 +123,8 @@ print(json.dumps({"names": names, "bad": bad, "methods": methods, "manifest": ma
 /// Problems with a package zip as [`inspect`] saw it, against SolidCraft's install rules (one
 /// plugin, `plugin.json` and its module at the top of the zip, intact entries) and the expected
 /// id, module and version.
-pub fn package_problems(info: &Value, id: &str, module: &str, version: &str) -> Vec<String> {
+/// `extra` lists the files after plugin.json and the module, in order (the ribbon icons).
+pub fn package_problems(info: &Value, id: &str, module: &str, extra: &[String], version: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let names: Vec<&str> = info["names"]
         .as_array()
@@ -131,9 +132,11 @@ pub fn package_problems(info: &Value, id: &str, module: &str, version: &str) -> 
         .flatten()
         .filter_map(Value::as_str)
         .collect();
-    if names != ["plugin.json", module] {
+    let mut expected = vec!["plugin.json", module];
+    expected.extend(extra.iter().map(String::as_str));
+    if names != expected {
         problems.push(format!(
-            "entries are {names:?}, expected [\"plugin.json\", \"{module}\"] at the top of the zip"
+            "entries are {names:?}, expected {expected:?} at the top of the zip"
         ));
     }
     if !info["bad"].is_null() {
@@ -192,7 +195,7 @@ mod tests {
         assert_eq!(info["names"], serde_json::json!(["plugin.json", "acme.wasm"]));
         assert!(info["bad"].is_null());
         assert_eq!(info["sha256"].as_str().map(str::len), Some(64));
-        assert!(package_problems(&info, "acme", "acme.wasm", "1.2.3").is_empty());
+        assert!(package_problems(&info, "acme", "acme.wasm", &[], "1.2.3").is_empty());
     }
 
     #[test]
@@ -205,14 +208,39 @@ mod tests {
                 ("tests/x.json", b"{}".to_vec()),
             ],
         );
-        let problems = package_problems(&info, "acme", "acme.wasm", "1.2.3");
+        let problems = package_problems(&info, "acme", "acme.wasm", &[], "1.2.3");
         assert!(problems.iter().any(|p| p.starts_with("entries are")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("id is null")), "{problems:?}");
 
         let info = written("old.zip", &[("plugin.json", MANIFEST.to_vec()), ("acme.wasm", vec![1])]);
-        let problems = package_problems(&info, "acme", "acme.wasm", "2.0.0");
+        let problems = package_problems(&info, "acme", "acme.wasm", &[], "2.0.0");
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].contains("version"));
+    }
+
+    #[test]
+    fn icons_follow_the_module() {
+        let icons = vec!["icons/acme.svg".to_owned()];
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"/>"#.to_vec();
+        let info = written(
+            "icons.zip",
+            &[
+                ("plugin.json", MANIFEST.to_vec()),
+                ("acme.wasm", vec![1]),
+                ("icons/acme.svg", svg),
+            ],
+        );
+        assert!(package_problems(&info, "acme", "acme.wasm", &icons, "1.2.3").is_empty());
+
+        let problems = package_problems(&info, "acme", "acme.wasm", &[], "1.2.3");
+        assert!(problems.iter().any(|p| p.starts_with("entries are")), "{problems:?}");
+
+        let info = written(
+            "no-icons.zip",
+            &[("plugin.json", MANIFEST.to_vec()), ("acme.wasm", vec![1])],
+        );
+        let problems = package_problems(&info, "acme", "acme.wasm", &icons, "1.2.3");
+        assert!(problems.iter().any(|p| p.contains("icons/acme.svg")), "{problems:?}");
     }
 
     #[test]
