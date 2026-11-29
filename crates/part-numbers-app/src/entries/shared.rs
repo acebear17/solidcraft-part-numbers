@@ -10,6 +10,7 @@ use super::{Effect, EntrySpec};
 use crate::host::{Host, HostError, Level};
 use crate::owner::{self, Access};
 use crate::store::Store;
+use crate::ui;
 use part_numbers_core::Error;
 use part_numbers_core::registry::{self, Config, SHARED_CONFIG_VERSION, Shared};
 use part_numbers_core::strings as s;
@@ -32,6 +33,10 @@ pub const ENTRIES: &[EntrySpec] = &[
         name: "install-id",
         effect: Effect::Edit,
     },
+    EntrySpec {
+        name: ui::SELECT_MEMBER_ENTRY,
+        effect: Effect::Edit,
+    },
 ];
 
 pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<Value, HostError>> {
@@ -40,6 +45,7 @@ pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<V
         "add-member" => add_member,
         "retire-member" => retire_member,
         "install-id" => return Some(show_install_id(host)),
+        ui::SELECT_MEMBER_ENTRY => return Some(select_member(host, params)),
         _ => return None,
     };
     Some(apply(host, params, change))
@@ -64,10 +70,17 @@ fn apply<H: Host>(
     let config = store.config().cloned();
     let mut config = config.map_err(|e| store.error(e))?;
     change(&mut config, &mut store, params)?;
+    // A member picked in the Members table and now retired is no longer picked.
+    let mut view = panel::load_view(store.host());
+    if view.member.is_some_and(|slot| panel::active_member(&config, slot).is_none()) {
+        view.member = None;
+        store.host().user_set(panel::VIEW_KEY, &json!(view))?;
+    }
     store.save_config(config).map_err(|e| store.error(e))?;
     let shown = panel::render(
         &mut store,
         Known {
+            view: Some(view),
             access: Some(Access::Owner),
             ..Known::default()
         },
@@ -119,18 +132,74 @@ fn add_member<H: Host>(config: &mut Config, store: &mut Store<'_, H>, params: &V
     Ok(())
 }
 
-/// `slot` and `confirm`: the member stops writing, and its share is never given again.
-fn retire_member<H: Host>(config: &mut Config, _: &mut Store<'_, H>, params: &Value) -> Result<(), HostError> {
-    let shared = config.shared.as_mut().ok_or(Error::NotShared)?;
-    let slot = params["slot"]
-        .as_u64()
-        .filter(|&slot| slot > 0)
-        .ok_or_else(|| HostError::invalid("slot", s::ERROR_SLOT))?;
-    if params["confirm"].as_bool() != Some(true) {
-        return Err(HostError::invalid("confirm", s::ERROR_CONFIRM_RETIRE));
+/// `slot` and `confirm`: the member stops writing, and its share is never given again. From the
+/// Members tab, the Retire member button retires the picked row; picking it and pressing the
+/// button is the confirmation.
+fn retire_member<H: Host>(config: &mut Config, store: &mut Store<'_, H>, params: &Value) -> Result<(), HostError> {
+    if config.shared.is_none() {
+        return Err(Error::NotShared.into());
     }
-    shared.retire(slot)?;
+    let pressed = params["event"] == "press" && params["path"] == ui::RETIRE_MEMBER_ENTRY;
+    let slot = if pressed {
+        panel::load_view(store.host())
+            .member
+            .filter(|&slot| panel::active_member(config, slot).is_some())
+            .ok_or_else(|| HostError::invalid("slot", s::ERROR_PICK_MEMBER))?
+    } else {
+        let slot = params["slot"]
+            .as_u64()
+            .filter(|&slot| slot > 0)
+            .ok_or_else(|| HostError::invalid("slot", s::ERROR_SLOT))?;
+        if params["confirm"].as_bool() != Some(true) {
+            return Err(HostError::invalid("confirm", s::ERROR_CONFIRM_RETIRE));
+        }
+        slot
+    };
+    config.shared.as_mut().ok_or(Error::NotShared)?.retire(slot)?;
     Ok(())
+}
+
+/// Edit entry: picks the member that Retire member acts on. Takes a Members table event (`row`)
+/// or `slot`. No row, the owner's or a retired member's row, or the picked row again clears the
+/// pick; a `slot` that is not an active member is refused.
+fn select_member(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
+    let mut view = panel::load_view(host);
+    let mut store = Store::new(host);
+    let access = owner::access(store.host());
+    match &access {
+        Ok(Access::NotSetUp) => return Err(HostError::invalid("registry", s::ERROR_NOT_SET_UP)),
+        Ok(_) => {}
+        Err(e) if panel::unreachable(e) => return Err(HostError::invalid("registry", s::ERROR_OFFLINE)),
+        Err(e) => return Err(e.clone()),
+    }
+    let config = store.config().cloned();
+    let config = config.map_err(|e| store.error(e))?;
+    if config.shared.is_none() {
+        return Err(Error::NotShared.into());
+    }
+    let active = |slot: u64| panel::active_member(&config, slot).is_some();
+    view.member = if params["path"] == ui::MEMBERS_BIND {
+        params["row"]
+            .as_str()
+            .and_then(|row| row.trim().parse::<u64>().ok())
+            .filter(|&slot| active(slot) && view.member != Some(slot))
+    } else {
+        match params["slot"].as_u64() {
+            None => None,
+            Some(slot) if active(slot) => Some(slot),
+            Some(slot) => return Err(Error::UnknownMember(slot).into()),
+        }
+    };
+    store.host().user_set(panel::VIEW_KEY, &json!(view))?;
+    let shown = panel::render(
+        &mut store,
+        Known {
+            view: Some(view),
+            access: access.ok(),
+            ..Known::default()
+        },
+    )?;
+    Ok(shown.value)
 }
 
 /// Shows this install's ID (made on first use), for the owner to add it as a member.
