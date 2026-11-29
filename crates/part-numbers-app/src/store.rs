@@ -241,10 +241,7 @@ impl<'h, H: Host> Store<'h, H> {
 
     /// The offline cache, newest first. A missing or unreadable cache is empty.
     pub fn cached_rows(&mut self) -> Vec<CachedRow> {
-        match self.host().user_get(CACHE_KEY) {
-            Ok(Some(value)) => serde_json::from_value(value).unwrap_or_default(),
-            _ => Vec::new(),
-        }
+        cached_rows(self.host())
     }
 
     /// Moves `records` to the front of the offline cache and trims it to
@@ -284,6 +281,14 @@ impl From<Error> for HostError {
             Error::Storage(_) => HostError::Other(e.to_string()),
             _ => HostError::invalid("request", e.to_string()),
         }
+    }
+}
+
+/// The offline cache, newest first. A missing or unreadable cache is empty.
+pub fn cached_rows(host: &mut impl Host) -> Vec<CachedRow> {
+    match host.user_get(CACHE_KEY) {
+        Ok(Some(value)) => serde_json::from_value(value).unwrap_or_default(),
+        _ => Vec::new(),
     }
 }
 

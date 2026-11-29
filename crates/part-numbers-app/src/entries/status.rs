@@ -4,7 +4,7 @@ use super::panel::{self, Known};
 use super::{Effect, EntrySpec};
 use crate::host::{Host, HostError};
 use crate::owner::{self, Access};
-use crate::store::Store;
+use crate::store::{CACHE_KEY, Store};
 use part_numbers_core::registry as reg;
 use part_numbers_core::strings as s;
 use serde_json::{Value, json};
@@ -40,17 +40,27 @@ fn set_up(host: &mut impl Host, params: &Value) -> Result<Value, HostError> {
     if name.is_empty() {
         return Err(HostError::invalid("display_name", s::ERROR_DISPLAY_NAME));
     }
-    match owner::access(host)? {
+    match owner::folder_access(host)? {
         Access::NotSetUp => {}
         Access::Owner => return Err(HostError::invalid("registry", s::ERROR_ALREADY_SET_UP)),
         Access::ReadOnly { .. } => {
             return Err(HostError::invalid("registry", s::ERROR_OWNED_ELSEWHERE));
         }
     }
+    // An empty folder on a computer that has used a registry is most likely a drive that is
+    // not connected: starting a new registry there needs a tick.
+    let cached = owner::has_cache(host)?;
+    if cached && params["new_registry"].as_bool() != Some(true) {
+        return Err(HostError::invalid("new_registry", s::ERROR_CONFIRM_NEW_REGISTRY));
+    }
     host.user_set(owner::DISPLAY_NAME_KEY, &json!(name))?;
     let id = owner::ensure_install_id(host, name)?;
     let now = host.now_ms();
     owner::write_owner(host, &id, now)?;
+    if cached {
+        // The cached rows belong to the other registry.
+        host.user_remove(CACHE_KEY)?;
+    }
     // A new registry gets the default settings; an existing config.json must be one we can read.
     match host.read_file(reg::CONFIG_FILE)? {
         Some(bytes) => {

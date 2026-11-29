@@ -63,6 +63,11 @@
               "title": "Your name",
               "description": "Shown on the numbers you create.",
               "default": ""
+            },
+            "new_registry": {
+              "type": "boolean",
+              "title": "Start a new registry",
+              "description": "Only needed when this computer has used another registry."
             }
           }
         }

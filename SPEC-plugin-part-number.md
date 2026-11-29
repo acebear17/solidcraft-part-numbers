@@ -229,6 +229,8 @@ SolidCraft plugins currently have no append, no create-if-absent, and writes are
 - No offline number blocks.
 - The panel shows the last cached copy, read-only, with an **Offline** badge. Assign / Revise / Supersede / Void are disabled until the folder is back.
 - The cache holds the most recently used records only (id, number, type, revision, status and the first 80 characters of the description), newest first, within 40 KiB of per-user storage; the rest is left for settings. With nothing cached the panel shows **Registry unreachable**. Search runs over the cached rows only.
+- An empty registry folder on a computer that has cached rows is treated the same way: it is most likely a network drive mounted on an empty folder that is not connected. **Set up registry** there needs **Start a new registry** ticked, so a new registry is not started next to the real one by mistake; starting one clears the cached rows. The same applies after pointing the grant at a new, empty folder (§6.1): the panel shows the previous registry's rows as Offline until a new registry is set up there.
+- When the folder itself is missing, the host fails the run before the plugin starts, so the plugin cannot show the cached copy; SolidCraft reports the missing folder instead.
 
 ---
 
@@ -388,4 +390,4 @@ Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
 4. **Upstream file API** (`files.create-new`, `files.append`): separate piece of work; blocks multi-user mode only.
 5. ~~**Automated UI testing**~~: the control channel's `plugin.install` (with `dry_run`) and `ui.screenshot` work for this (`skills/testing/SKILL.md`). `solidcraft-cli plugin test` runs manifest cases against the real runtime.
 6. ~~**Components on the This design tab**~~: `component.list` and `component.metadata` give each component's number, revision and record link (§9.1).
-7. **Offline mode on the real host**: when the registry folder is gone, the host fails the whole run on the first refused folder read, so the cached copy (§6.6) is shown only by the fake host in tests. Needs the host to return the error to the plugin instead.
+7. ~~**Offline mode on the real host**~~: an empty folder (a drive that is not connected) shows the cached copy (§6.6). A missing folder still fails the run in the host before the plugin starts; that stays a host limitation.

@@ -2,6 +2,7 @@
 
 use crate::host::{Host, HostError};
 use part_numbers_core::ids;
+use part_numbers_core::strings as s;
 use serde_json::{Value, json};
 
 pub const OWNER_FILE: &str = "owner.json";
@@ -42,7 +43,26 @@ pub fn install_id(host: &mut impl Host) -> Result<Option<String>, HostError> {
         .and_then(|v| v.as_str().map(str::to_owned)))
 }
 
+/// The registry's access as the folder shows it. An empty folder on a computer that has
+/// cached rows from a registry is most likely a network drive that is not connected, so it
+/// counts as unreachable (offline) rather than not set up. Only set-up looks past that, with
+/// [`folder_access`].
 pub fn access(host: &mut impl Host) -> Result<Access, HostError> {
+    let access = folder_access(host)?;
+    if access == Access::NotSetUp && has_cache(host)? {
+        // Counted as unreachable, like a refused folder read.
+        return Err(HostError::invalid("path", s::ERROR_REGISTRY_EMPTY));
+    }
+    Ok(access)
+}
+
+/// True when this computer has cached rows from a registry (§6.6).
+pub fn has_cache(host: &mut impl Host) -> Result<bool, HostError> {
+    Ok(!crate::store::cached_rows(host).is_empty())
+}
+
+/// The registry's access from `owner.json` alone.
+pub fn folder_access(host: &mut impl Host) -> Result<Access, HostError> {
     let Some(owner) = read_owner(host)? else {
         return Ok(Access::NotSetUp);
     };

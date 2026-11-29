@@ -364,3 +364,31 @@ fn an_unreachable_registry_with_no_cache_says_so() {
     assert!(result_pns(&host).is_empty());
     assert_eq!(item(&host, "/status", s::STATUS_RESULTS), None);
 }
+
+#[test]
+fn an_empty_folder_after_a_registry_is_offline_not_new() {
+    let mut host = acme_host();
+    host.run("search", json!({})).unwrap();
+    // The drive is not connected: the mount point is there but empty.
+    host.files.clear();
+
+    let reply = host.run("refresh", json!({})).unwrap();
+    assert_eq!(reply["registry"], "offline");
+    assert_eq!(reply["results"], 6);
+    host.run("select-record", json!({"id": 4})).unwrap();
+    assert_eq!(item(&host, "/details", s::DETAIL_CACHED), Some(""));
+
+    // Setting up there needs the tick, so a new registry is not started by mistake.
+    let e = host
+        .run("set-up", json!({"display_name": "Robin Example"}))
+        .unwrap_err();
+    assert_eq!(reason(e), s::ERROR_CONFIRM_NEW_REGISTRY);
+    assert!(host.files.is_empty());
+
+    let reply = host
+        .run("set-up", json!({"display_name": "Robin Example", "new_registry": true}))
+        .unwrap();
+    assert_eq!(reply["registry"], "owner");
+    assert!(host.files.contains_key("owner.json"));
+    assert!(!host.user.contains_key("recent_rows"));
+}

@@ -60,6 +60,9 @@ pub fn explain_project(project: &str) -> String {
 
 // Stage 4: record and design entries (§5, §6.2, §6.4, §7).
 pub const ERROR_NOT_SET_UP: &str = "set up the registry first";
+pub const ERROR_REGISTRY_EMPTY: &str = "the registry folder is empty; connect the drive it is on";
+pub const ERROR_CONFIRM_NEW_REGISTRY: &str =
+    "this computer has used a registry before; connect its drive, or tick Start a new registry";
 pub const ERROR_NO_DESIGN: &str = "open a design first";
 pub const ERROR_NO_TARGET: &str = "this design has no number from the registry; enter a part number";
 pub const ERROR_ALREADY_OWNER: &str = "this install already owns the registry";
