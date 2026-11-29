@@ -267,6 +267,37 @@ fn select_record_refuses_unknown_records_and_clears_with_no_id() {
 }
 
 #[test]
+fn select_record_puts_the_number_in_a_field_to_copy() {
+    let mut host = acme_host();
+    host.run("search", json!({})).unwrap();
+    assert_eq!(host.panel_text("/selected/number"), Some(""));
+    host.run("select-record", json!({"id": 2})).unwrap();
+    assert_eq!(host.panel_text("/selected/number"), Some("PRT-00003"));
+
+    // Typing in the field changes nothing; the next render puts the number back.
+    let view = host.user["panel_view"].clone();
+    let before = host.files.clone();
+    host.run(
+        "refresh",
+        json!({"path": "/selected/number", "value": {"text": "junk"}}),
+    )
+    .unwrap();
+    assert_eq!(host.panel_text("/selected/number"), Some("PRT-00003"));
+    assert_eq!(host.user["panel_view"], view);
+    assert_eq!(host.files, before);
+
+    host.run("select-record", json!({"id": ""})).unwrap();
+    assert_eq!(host.panel_text("/selected/number"), Some(""));
+
+    // Offline, the number comes from the cache.
+    host.run("select-record", json!({"id": 4})).unwrap();
+    host.registry_granted = false;
+    let reply = host.run("refresh", json!({})).unwrap();
+    assert_eq!(reply["registry"], "offline");
+    assert_eq!(host.panel_text("/selected/number"), Some("DWG-00005"));
+}
+
+#[test]
 fn select_record_needs_a_registry() {
     let mut host = FakeHost::new();
     let e = host.run("select-record", json!({"id": 1})).unwrap_err();
