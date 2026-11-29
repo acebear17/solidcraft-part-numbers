@@ -8,7 +8,9 @@ It is meant for individuals and small shops; it is not a PDM system and never us
 The design is in [SPEC-plugin-part-number.md](SPEC-plugin-part-number.md); §14 lists what is
 still open. The plugin has a docked **Records** panel for searching and filtering the registry, checking the open design and
 viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
-void them, and to import and export CSV and BOMs.
+void them, and to import and export CSV and BOMs. The commands sit in three ribbon groups
+(**Part number**, **Registry** and **Import / export**) under **Model > Plugins**, each with
+its own icons in the SolidCraft style (spec §9.2).
 
 ### Sharing a registry
 
@@ -58,6 +60,10 @@ Install Rust with rustup (`rust-toolchain.toml` selects the toolchain and the
 cargo xtask ci        # every check CI runs, ending with dist/part-numbers.zip
 cargo xtask package   # just build the zip
 ```
+
+The zip holds `plugin.json`, `part-numbers.wasm` and the ribbon icons from
+`part-numbers/icons/`. Every icon file must be named in `plugin.json` and the reverse;
+`cargo xtask manifest` checks both.
 
 With `solidcraft-cli` on PATH, `cargo xtask ci` also runs `plugin check` and `plugin test`
 against the real host. Install the zip from `dist/` as above.

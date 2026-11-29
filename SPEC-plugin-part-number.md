@@ -281,7 +281,18 @@ The panel is titled **Records**; the host already puts the plugin name in front 
 The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains are shown as indented tables.
 
 ### 9.2 Ribbon commands
-Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry · Share registry · Add member · Retire member · Show install ID.
+`runtime.ribbon_groups` declares three groups, each with a label, an icon and its entries in order:
+- **Part number**: Assign number · Assign numbers to all components · Edit record · Revise · Release · Supersede · Mark obsolete · Void.
+- **Registry**: Refresh panel · Set up registry · Take over registry · Registry settings · Edit types · Edit scheme · Edit code list · Share registry · Add member · Retire member · Show install ID.
+- **Import / export**: Import CSV · Export registry CSV · Export BOM.
+
+The panel's own entries (search, select record, display name, check design) are in no group.
+
+Decisions (ribbon icons):
+- **Where the groups appear.** SolidCraft 0.51.2 shows each group as a button with a drop-down in the **Plugins** group of the **Model** tab; there is no separate Plugins tab. A plugin cannot add or name a tab: a ribbon slot only places entries on an existing tab, and a slot naming any other tab is ignored. The one alternative is a ribbon slot on an existing tab such as **Manage**. The host then draws one group named after the plugin, with every entry as a flat button and the host's fixed plugins icon, so the three groups and their icons would be lost there. Not applied; it needs the owner's decision.
+- **Icons.** One SVG per group and per grouped entry, in `part-numbers/icons/` (25 files). A group's icon is its `icon` field; an entry's is `"x-solidcraft-icon": "icons/<name>.svg"` at the top of its `input_schema`. The group button shows the group icon; the drop-down rows, menus and dialogs show the entry icons. Missing or refused icons only give a warning, and the host draws its generic icon instead.
+- **Style.** The icons follow SolidCraft's own icon rules (`crates/look/icons/design`): 64 × 64 viewBox, the app's palette (ink `#34465b`, active blue `#236ead`), 2.55 outlines and 4.25 active strokes, and a round badge at the lower right for the action (plus, minus, check, cross, pencil, cycle, arrow, save). They pass SolidCraft's `tools/lint_icons.py` and `plugin check` reports no icon warnings.
+- **Checks.** `cargo xtask manifest` fails when plugin.json names an icon the folder lacks, the folder has an icon plugin.json does not name, a path is not `icons/<lower_snake_case>.svg`, or the host's limits are passed (at most 64 images, each at most 64 KiB).
 
 ### 9.3 Live warnings
 The tab flags a missing number, a superseded or obsolete part in use, and a number that is not in the registry. The plugin declares no listener: a listener cannot update the panel, and the `ui@0.1` tabs widget has no on-open event, so every panel update checks the open design and its components again (`document.inspect`, `component.list`, `component.metadata`, all read-only). The **Check design** button runs the same check on demand. Registry lookups need the registry folder; without it the tab shows only what the design itself holds.
@@ -322,7 +333,9 @@ Decisions (Stage 6):
 | Long operations | Import, export and bulk assign declared as `job: true` |
 | `updates` | `{"github": "acebear17/solidcraft-part-numbers"}` |
 | `min_host_version` | `0.51.2`, the release the WIT in `crates/plugin/wit/` was copied from and the plugin is tested against (Q59). |
-| Package folder | `part-numbers/` in the repo, named after the plugin id. The release zip holds `plugin.json` and `part-numbers.wasm` at its top level with no folder (the host also accepts one top-level folder of any name); SolidCraft installs it into `plugins/<id>/`, taking the id from the manifest. |
+| `runtime.ribbon_groups` | Three groups, each `{label, icon, entries}` (§9.2) |
+| Icons | `part-numbers/icons/*.svg`, named by a group's `icon` or an entry's `x-solidcraft-icon` (§9.2) |
+| Package folder | `part-numbers/` in the repo, named after the plugin id. The release zip holds `plugin.json`, `part-numbers.wasm` and the `icons/` SVGs at its top level with no folder (the host also accepts one top-level folder of any name); SolidCraft installs it into `plugins/<id>/`, taking the id from the manifest. |
 | Entry names | Lowercase with dashes (`set-up`, not `set_up`); the host refuses underscores and allows at most 32 entries, all of one kind. |
 
 Release assets: tag `vX.Y.Z`, asset `part-numbers.zip` or `part-numbers-X.Y.Z.zip`, stable release.
@@ -391,6 +404,7 @@ Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
 | Updates: latest release, version tag, `<id>.zip` asset, 0.49+ | `docs/plugins.md:253-275` |
 | Plugins do not run in the web build | `docs/plugin-runtime.md` §Platforms |
 | Marketplace listing requires open source | RFC 0002 §5 |
+| Ribbon groups go in the Model tab's Plugins group; no plugin tab; a group's `icon` and `x-solidcraft-icon` are package SVGs, at most 64 images of 64 KiB, 64 × 64 viewBox (checked at tag `v0.51.2`) | `crates/ui-egui/src/toolbar.rs` (`MODEL:PLUGINS`), `crates/ui-egui/src/plugin_slots.rs` (`ribbon_groups`), `crates/craft-plugin/src/lib.rs` (`RibbonGroup`), `crates/craft-plugin/src/images.rs` |
 
 ---
 
