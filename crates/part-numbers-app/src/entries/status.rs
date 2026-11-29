@@ -28,10 +28,13 @@ pub fn run(host: &mut impl Host, entry: &str, params: &Value) -> Option<Result<V
     })
 }
 
-/// Read entry: shows whether the registry is set up, who owns it and the registry tab.
+/// Read entry: shows whether the registry is set up, who owns it and the registry tab, and opens
+/// the panel (the Manage tab's Records button runs this).
 fn refresh(host: &mut impl Host) -> Result<Value, HostError> {
     let mut store = Store::new(host);
-    Ok(panel::render(&mut store, Known::default())?.value)
+    let shown = panel::render(&mut store, Known::default())?;
+    store.host().show_panel(true)?;
+    Ok(shown.value)
 }
 
 /// Edit entry: claims an empty registry folder for this install.

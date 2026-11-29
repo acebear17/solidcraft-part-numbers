@@ -423,3 +423,11 @@ fn an_empty_folder_after_a_registry_is_offline_not_new() {
     assert!(host.files.contains_key("owner.json"));
     assert!(!host.user.contains_key("recent_rows"));
 }
+
+#[test]
+fn refresh_panel_also_opens_the_panel() {
+    let mut host = acme_host();
+    assert!(!host.panel_visible);
+    host.run("refresh", json!({})).unwrap();
+    assert!(host.panel_visible);
+}

@@ -15,7 +15,8 @@ To copy a number, select the record and copy it from the **Number** field on the
 tab (SolidCraft gives plugins no clipboard, so there is no Copy button).
 The commands sit in three ribbon groups
 (**Part**, **Setup** and **CSV**) under **Model > Plugins**, each with
-its own icons in the SolidCraft style (spec §9.2).
+its own icons in the SolidCraft style. The main ones (Records, Assign, Revise, Release,
+Check and BOM) also have a **Part Numbers** group on the **Manage** tab (spec §9.2).
 
 ### Sharing a registry
 
@@ -26,13 +27,13 @@ its own files under `slots/` and issues numbers from its own fixed share of ever
 computers never write the same file and no number is issued twice. **Retire member** stops a
 member for good; its share is never reused. The **Members** tab in Settings lists everyone with
 how much of their share they have used, warns when a member passes 80%, and retires the picked
-member. See spec §6.5.
+member after a second press of **Retire member**. See spec §6.5.
 
 **Check registry** on the Settings tab reads the registry's settings, counters, records and the
 index files those records belong in, changes nothing, and lists damaged files, repeated numbers,
 counters that fell behind and broken replacement links or index entries. Any computer can run
 it, including read-only ones. One run checks about 300 records in full; a larger registry gets a
-partial report that says which part was skipped. The result shows in the **Last check** table
+partial report that says which part was skipped, and past 100 problems the last line says how many there are in all. The result shows in the **Last check** table
 under the button until the panel next updates. See spec §9.2.
 
 ## Install

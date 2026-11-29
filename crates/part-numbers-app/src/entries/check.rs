@@ -49,18 +49,18 @@ fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
 }
 
 /// The Settings tab's Last check table: one row per report line. Only these cells change, so the
-/// rest of the panel stays as it was. The next panel update clears them; until then, rows past
-/// this report from an earlier check stay (spec §9.2).
+/// rest of the panel stays as it was. The host cannot remove panel cells, so every row a report
+/// can fill is written each time, blank past this report, and no line from an earlier check stays
+/// (spec §9.2).
 fn result_cells(lines: &[String]) -> Vec<Datum> {
     let text = |path: String, text: &str| Datum {
         path,
         value: Cell::Text(text.to_owned()),
     };
-    lines
-        .iter()
-        .enumerate()
-        .flat_map(|(i, line)| {
+    (0..lines.len().max(check::MAX_REPORT_LINES))
+        .flat_map(|i| {
             let row = format!("{}/{i}", ui::CHECK_BIND);
+            let line = lines.get(i).map_or("", String::as_str);
             [
                 text(format!("{row}/id"), &format!("c{i}")),
                 text(format!("{row}/line"), line),

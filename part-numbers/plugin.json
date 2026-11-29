@@ -36,6 +36,11 @@
           {
             "kind": "menu",
             "name": "Refresh panel"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Records"
           }
         ],
         "input_schema": {
@@ -292,6 +297,11 @@
           {
             "kind": "menu",
             "name": "Assign number"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Assign"
           }
         ],
         "input_schema": {
@@ -412,6 +422,11 @@
           {
             "kind": "menu",
             "name": "Revise"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Revise"
           }
         ],
         "input_schema": {
@@ -433,6 +448,11 @@
           {
             "kind": "menu",
             "name": "Release"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Release"
           }
         ],
         "input_schema": {
@@ -641,6 +661,11 @@
           {
             "kind": "menu",
             "name": "Check design"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Check"
           }
         ],
         "model_group": false,
@@ -705,6 +730,11 @@
           {
             "kind": "menu",
             "name": "Export BOM"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "BOM"
           }
         ],
         "job": true,

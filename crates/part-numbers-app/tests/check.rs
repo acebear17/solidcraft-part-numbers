@@ -402,10 +402,11 @@ fn a_registry_too_large_for_one_check_says_so_and_blames_nothing_unread() {
     assert!(calls < 256, "{calls} host calls");
 }
 
-/// The Last check table's lines, in row order.
+/// The Last check table's lines, in row order, without the blank rows past the report.
 fn shown(host: &FakeHost) -> Vec<String> {
     (0..)
         .map_while(|i| host.panel_text(&format!("{}/{i}/line", part_numbers_app::ui::CHECK_BIND)))
+        .take_while(|line| !line.is_empty())
         .map(str::to_owned)
         .collect()
 }
@@ -435,4 +436,26 @@ fn every_problem_shows_on_the_settings_tab() {
     let (ok, lines) = check(&mut host);
     assert!(!ok);
     assert_eq!(shown(&host), lines);
+}
+
+#[test]
+fn a_second_check_leaves_no_line_from_the_first() {
+    let mut host = acme_host();
+    let good = host.file_json(reg::COUNTERS_FILE).unwrap();
+    let mut counters = good.clone();
+    counters["counters"]["Simple"] = json!(2);
+    counters["next_id"] = json!(2);
+    put_json(&mut host, reg::COUNTERS_FILE, &counters);
+    let (ok, lines) = check(&mut host);
+    assert!(!ok);
+    assert!(lines.len() > 1, "{lines:?}");
+    put_json(&mut host, reg::COUNTERS_FILE, &good);
+    let (ok, _) = check(&mut host);
+    assert!(ok);
+    assert_eq!(shown(&host), [s::CHECK_FINE]);
+    // Every row a report can fill is written, so nothing from the first check is left.
+    let bind = part_numbers_app::ui::CHECK_BIND;
+    for i in 1..part_numbers_core::check::MAX_REPORT_LINES {
+        assert_eq!(host.panel_text(&format!("{bind}/{i}/line")), Some(""), "row {i}");
+    }
 }

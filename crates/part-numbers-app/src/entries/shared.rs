@@ -68,7 +68,8 @@ fn apply<H: Host>(
     }
     let mut store = Store::new(host);
     let config = store.config().cloned();
-    let mut config = config.map_err(|e| store.error(e))?;
+    let before = config.map_err(|e| store.error(e))?;
+    let mut config = before.clone();
     change(&mut config, &mut store, params)?;
     // A member picked in the Members table and now retired is no longer picked.
     let mut view = panel::load_view(store.host());
@@ -77,9 +78,13 @@ fn apply<H: Host>(
         .is_some_and(|slot| panel::active_member(&config, slot).is_none())
     {
         view.member = None;
+        view.confirm_retire = None;
         store.host().user_set(panel::VIEW_KEY, &json!(view))?;
     }
-    store.save_config(config).map_err(|e| store.error(e))?;
+    // A first Retire member press only asks for the second one, so the config is unchanged.
+    if config != before {
+        store.save_config(config).map_err(|e| store.error(e))?;
+    }
     let shown = panel::render(
         &mut store,
         Known {
@@ -136,18 +141,25 @@ fn add_member<H: Host>(config: &mut Config, store: &mut Store<'_, H>, params: &V
 }
 
 /// `slot` and `confirm`: the member stops writing, and its share is never given again. From the
-/// Members tab, the Retire member button retires the picked row; picking it and pressing the
-/// button is the confirmation.
+/// Members tab, the Retire member button acts on the picked row: the first press marks the row
+/// "Press Retire member again", and a second press on the same row retires it.
 fn retire_member<H: Host>(config: &mut Config, store: &mut Store<'_, H>, params: &Value) -> Result<(), HostError> {
     if config.shared.is_none() {
         return Err(Error::NotShared.into());
     }
     let pressed = params["event"] == "press" && params["path"] == ui::RETIRE_MEMBER_ENTRY;
     let slot = if pressed {
-        panel::load_view(store.host())
+        let mut view = panel::load_view(store.host());
+        let slot = view
             .member
             .filter(|&slot| panel::active_member(config, slot).is_some())
-            .ok_or_else(|| HostError::invalid("slot", s::ERROR_PICK_MEMBER))?
+            .ok_or_else(|| HostError::invalid("slot", s::ERROR_PICK_MEMBER))?;
+        if view.confirm_retire != Some(slot) {
+            view.confirm_retire = Some(slot);
+            store.host().user_set(panel::VIEW_KEY, &json!(view))?;
+            return Ok(());
+        }
+        slot
     } else {
         let slot = params["slot"]
             .as_u64()
@@ -193,6 +205,8 @@ fn select_member(host: &mut impl Host, params: &Value) -> Result<Value, HostErro
             Some(slot) => return Err(Error::UnknownMember(slot).into()),
         }
     };
+    // A new pick needs its own two presses.
+    view.confirm_retire = None;
     store.host().user_set(panel::VIEW_KEY, &json!(view))?;
     let shown = panel::render(
         &mut store,

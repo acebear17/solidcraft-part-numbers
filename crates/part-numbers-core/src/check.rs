@@ -16,6 +16,9 @@ use crate::strings as s;
 /// Most report lines before the rest are summed up in one line.
 pub const MAX_LINES: usize = 100;
 
+/// The most lines [`report`] gives: [`MAX_LINES`] problems and the line that says how many more.
+pub const MAX_REPORT_LINES: usize = MAX_LINES + 1;
+
 /// What was read from one slot's files.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SlotScan {
@@ -136,7 +139,7 @@ pub fn report(problems: &[Problem]) -> Vec<String> {
     }
     let mut lines: Vec<String> = problems.iter().take(MAX_LINES).map(Problem::line).collect();
     if problems.len() > MAX_LINES {
-        lines.push(s::check_more(problems.len() - MAX_LINES));
+        lines.push(s::check_more(MAX_LINES, problems.len()));
     }
     lines
 }
@@ -633,7 +636,7 @@ mod tests {
         scan.slots[0].index.clear();
         let out = lines(&scan);
         assert_eq!(out.len(), MAX_LINES + 1);
-        assert_eq!(out[MAX_LINES], "50 more problems not shown");
+        assert_eq!(out[MAX_LINES], s::check_more(MAX_LINES, MAX_LINES + 50));
     }
 
     #[test]

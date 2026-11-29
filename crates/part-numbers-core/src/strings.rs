@@ -406,6 +406,8 @@ pub const STATUS_CHOICES: &[&str] = &[
     STATUS_VOID,
 ];
 pub const STATUS_RETIRED: &str = "Retired";
+/// The picked member's status after a first Retire member press.
+pub const STATUS_CONFIRM_RETIRE: &str = "Press Retire member again";
 pub const STATUS_OFFLINE: &str = "Offline: cached copy, read-only";
 pub const STATUS_UNREACHABLE: &str = "Registry unreachable";
 pub const STATUS_RESULTS: &str = "Results";
@@ -592,6 +594,6 @@ pub fn check_not_indexed(file: &str, pn: &str) -> String {
 }
 
 /// The last report line when the list was cut short.
-pub fn check_more(n: usize) -> String {
-    format!("{n} more problems not shown")
+pub fn check_more(shown: usize, total: usize) -> String {
+    format!("Showing the first {shown} of {total} problems; fix these and check again for the rest.")
 }

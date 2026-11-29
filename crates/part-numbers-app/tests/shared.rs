@@ -400,7 +400,7 @@ fn a_member_past_80_percent_of_their_share_is_warned() {
 }
 
 #[test]
-fn picking_a_row_and_pressing_retire_member_retires_it() {
+fn picking_a_row_and_pressing_retire_member_twice_retires_it() {
     let mut shop = shop();
     let err = shop.run(OWNER, "retire-member", press()).unwrap_err();
     assert_eq!(message(err), s::ERROR_PICK_MEMBER);
@@ -408,6 +408,15 @@ fn picking_a_row_and_pressing_retire_member_retires_it() {
     assert_eq!(
         column(&shop.host, "/members", "name")[2],
         s::filter_option(true, "ACME lab")
+    );
+    // The first press only asks for a second one, on the picked row.
+    let config = shop.host.files.get("config.json").cloned();
+    ok(shop.run(OWNER, "retire-member", press()));
+    assert!(!retired(&shop, 1));
+    assert_eq!(shop.host.files.get("config.json").cloned(), config);
+    assert_eq!(
+        column(&shop.host, "/members", "status"),
+        [s::STATUS_ACTIVE, s::STATUS_ACTIVE, s::STATUS_CONFIRM_RETIRE]
     );
     ok(shop.run(OWNER, "retire-member", press()));
     assert!(retired(&shop, 1));
@@ -438,7 +447,16 @@ fn picking_the_owner_a_retired_row_or_the_picked_row_again_clears_the_pick() {
     assert_eq!(message(err), Error::UnknownMember(9).to_string());
     ok(shop.run(OWNER, "select-member", json!({"slot": 1})));
     ok(shop.run(OWNER, "retire-member", press()));
+    // Picking another row after the first press starts over: that row needs its own two presses.
+    ok(shop.run(OWNER, "select-member", pick("2")));
+    ok(shop.run(OWNER, "retire-member", press()));
+    assert!(!retired(&shop, 0) && !retired(&shop, 1));
+    ok(shop.run(OWNER, "select-member", pick("1")));
+    ok(shop.run(OWNER, "retire-member", press()));
+    assert!(!retired(&shop, 0));
+    ok(shop.run(OWNER, "retire-member", press()));
     assert!(retired(&shop, 0));
+    assert!(!retired(&shop, 1));
 }
 
 #[test]

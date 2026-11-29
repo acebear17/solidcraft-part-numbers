@@ -72,6 +72,8 @@ pub struct View {
     pub selected: Option<RecordId>,
     /// The member slot picked in the Members table, for Retire member.
     pub member: Option<u64>,
+    /// The picked slot after a first Retire member press; a second press on it retires it.
+    pub confirm_retire: Option<u64>,
 }
 
 /// What the calling entry already knows, so the panel does not read back a value it has just
@@ -736,7 +738,13 @@ fn members_table<H: Host>(
         if let Some(used) = used.filter(|&u| !retired && u > SHARE_WARNING_PERCENT) {
             shown.warnings.push(s::share_used_warning(name, used));
         }
-        let status = if retired { s::STATUS_RETIRED } else { s::STATUS_ACTIVE };
+        let status = if retired {
+            s::STATUS_RETIRED
+        } else if picked.is_some_and(|p| p == slot && view.confirm_retire == Some(slot)) {
+            s::STATUS_CONFIRM_RETIRE
+        } else {
+            s::STATUS_ACTIVE
+        };
         cells.row(
             ui::MEMBERS_BIND,
             i,
