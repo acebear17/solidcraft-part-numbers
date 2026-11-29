@@ -39,6 +39,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/refresh.svg",
           "type": "object",
           "properties": {}
         }
@@ -53,6 +54,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/set_up.svg",
           "type": "object",
           "required": [
             "display_name"
@@ -154,6 +156,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/save_settings.svg",
           "type": "object",
           "properties": {
             "skip_letters": {
@@ -177,6 +180,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/edit_scheme.svg",
           "type": "object",
           "properties": {
             "name": {
@@ -204,6 +208,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/edit_code_list.svg",
           "type": "object",
           "properties": {
             "list": {
@@ -243,6 +248,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/edit_types.svg",
           "type": "object",
           "properties": {
             "key": {
@@ -286,6 +292,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/assign.svg",
           "type": "object",
           "properties": {
             "type": {
@@ -343,6 +350,7 @@
         ],
         "job": true,
         "input_schema": {
+          "x-solidcraft-icon": "icons/assign_all.svg",
           "type": "object",
           "properties": {
             "type": {
@@ -394,6 +402,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/revise.svg",
           "type": "object",
           "properties": {
             "pn": {
@@ -414,6 +423,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/release.svg",
           "type": "object",
           "properties": {
             "pn": {
@@ -443,6 +453,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/supersede.svg",
           "type": "object",
           "required": [
             "old",
@@ -493,6 +504,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/obsolete.svg",
           "type": "object",
           "properties": {
             "pn": {
@@ -517,6 +529,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/void.svg",
           "type": "object",
           "required": [
             "reason"
@@ -544,6 +557,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/take_over.svg",
           "type": "object",
           "required": [
             "confirm"
@@ -571,6 +585,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/edit_record.svg",
           "type": "object",
           "properties": {
             "pn": {
@@ -632,6 +647,7 @@
         ],
         "job": true,
         "input_schema": {
+          "x-solidcraft-icon": "icons/import_csv.svg",
           "type": "object",
           "properties": {}
         }
@@ -647,6 +663,7 @@
         ],
         "job": true,
         "input_schema": {
+          "x-solidcraft-icon": "icons/export_csv.svg",
           "type": "object",
           "properties": {}
         }
@@ -662,6 +679,7 @@
         ],
         "job": true,
         "input_schema": {
+          "x-solidcraft-icon": "icons/export_bom.svg",
           "type": "object",
           "properties": {}
         }
@@ -676,6 +694,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/share_registry.svg",
           "type": "object",
           "required": [
             "share"
@@ -699,6 +718,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/add_member.svg",
           "type": "object",
           "required": [
             "install_id",
@@ -732,6 +752,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/retire_member.svg",
           "type": "object",
           "required": [
             "slot",
@@ -760,6 +781,7 @@
           }
         ],
         "input_schema": {
+          "x-solidcraft-icon": "icons/install_id.svg",
           "type": "object"
         }
       }
@@ -767,6 +789,7 @@
     "ribbon_groups": [
       {
         "label": "Part number",
+        "icon": "icons/part_number.svg",
         "entries": [
           "assign",
           "assign-all",
@@ -780,6 +803,7 @@
       },
       {
         "label": "Registry",
+        "icon": "icons/registry.svg",
         "entries": [
           "refresh",
           "set-up",
@@ -796,6 +820,7 @@
       },
       {
         "label": "Import / export",
+        "icon": "icons/import_export.svg",
         "entries": [
           "import-csv",
           "export-csv",

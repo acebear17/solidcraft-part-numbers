@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Registry settings</title>
+  <defs><mask id="pn-save_settings-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path d="M0 0L64 0L64 64L0 64Z" fill="white"/><path d="M46 40.5L46 49M42 45.5L46 49.5L50 45.5M41 51.5L51 51.5" fill="none" stroke="black" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></mask></defs>
+  <path d="M17 5L41 5Q44 5 44 8L44 26L14 26L14 8Q14 5 17 5Z" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-save_settings-cut)"/>
+  <path d="M11 10L37 10Q40 10 40 13L40 28L8 28L8 13Q8 10 11 10Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-save_settings-cut)"/>
+  <path d="M14 17L30 17M14 23L25 23" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-save_settings-cut)"/>
+  <path d="M4 27L46 27L46 47Q46 51 42 51L8 51Q4 51 4 47Z" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-save_settings-cut)"/>
+  <path d="M17 34L31 34L31 40L17 40Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-save_settings-cut)"/>
+  <circle cx="46" cy="46" r="11" fill="#236ead" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-save_settings-cut)"/>
+</svg>

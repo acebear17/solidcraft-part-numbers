@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Edit record</title>
+  <defs><mask id="pn-edit_record-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path d="M0 0L64 0L64 64L0 64Z" fill="white"/><path d="M41.5 50.5L42.5 47L49 40.5L51.5 43L45 49.5Z" fill="none" stroke="black" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></mask></defs>
+  <path d="M19 9L44 9Q48 9 48 13L48 39Q48 43 44 43L19 43Q17.2 43 16 41.6L6.4 28.6Q5 26 6.4 23.4L16 10.4Q17.2 9 19 9Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_record-cut)"/>
+  <circle cx="15" cy="26" r="3" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_record-cut)"/>
+  <path d="M26 19L40 19M26 26L36 26" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_record-cut)"/>
+  <path d="M26 33L33 33" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_record-cut)"/>
+  <circle cx="46" cy="46" r="11" fill="#236ead" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_record-cut)"/>
+</svg>
