@@ -1,0 +1,5 @@
+{
+  "entry": "import-csv",
+  "description": "Importing into a folder that was never set up is refused.",
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

@@ -336,6 +336,33 @@
           "type": "object",
           "properties": {}
         }
+      },
+      {
+        "name": "import-csv",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "export-csv",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "export-bom",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
       }
     ],
     "ui": {

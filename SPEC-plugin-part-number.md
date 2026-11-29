@@ -283,6 +283,16 @@ A read-only `design.changed` listener checks the open design: missing number, su
 - **Import CSV**: existing numbers from a spreadsheet or another tool. Each row is validated; the counter is set above the highest running number found.
 - **Export CSV**: the registry; the open assembly's BOM with a **Superseded by** column.
 
+Decisions (Stage 6):
+- **Fixed file names in the registry folder.** The plugin may only use the registry folder grant, and the host has no save dialog for plugin writes, so: `import-csv` reads `import.csv`; `export-csv` writes `exports/registry.csv`; `export-bom` writes `exports/bom.csv`. All three are `job: true` entries with the `edit` effect, and only the owning install may run them (§6.4), exports included, since they write to the folder. Anyone else gets "set up the registry first" or the read-only error.
+- **Format.** RFC 4180, UTF-8 without a byte order mark (one on input is skipped), CRLF. Exported cells that a spreadsheet would run as a formula get a leading `'`, which import removes again.
+- **Size.** Each file is at most 1 MiB (the host's file limit). A longer export continues in `registry-2.csv`, `registry-3.csv`, … (at most 1000 files), each with the header row. Continuation files left by a longer earlier export are rewritten with the header only. An import file over 1 MiB is refused.
+- **Registry columns**, in order: `part_number, type, scheme, scheme_version, description, project, revision, status, manufacturer, mpn, supplier, file_ref, superseded_by, supersedes`. The link columns hold part numbers joined with `; `.
+- **Import** needs `part_number` and `type` (type key or name, any case); every other column is optional. A blank `scheme` uses the type's scheme, and a blank `scheme_version` uses the latest version. Each number is checked as a typed number (§3.8). A blank revision starts at the first draft for types with revisions; a revision on a type without them is refused. `status` may be blank, `active`, `obsolete` or `void`. `superseded` is refused, and the link columns are ignored, because links are made with Supersede. A `project` cell must match the project segment in the number. Numbers already in the registry, and numbers repeated within the file, are refused.
+- **All or nothing.** Every row is checked before anything is written. If any row fails, nothing is written and the reply lists the failing rows (row number as the spreadsheet shows it, header = 1; at most 50 listed, plus `error_count`). Otherwise each record gets an internal id and an `Issued` history entry ("Imported from CSV"), and each counter moves up to the highest running number imported. A counter is never lowered.
+- **BOM** rows come from `assembly.bom`: `Item, Part number, Description, Revision, Quantity, Superseded by`. The quantity is the measured quantity ("1200 mm" for cut lengths) or the count, and is blank when the host marks it unknown. **Superseded by** is blank for an Active or unregistered number. Otherwise it lists the latest active replacements (§5), or reads "Obsolete" / "Void" when there are none.
+- **Cancel** is checked between shards or every 100 rows. A cancelled import before its save writes nothing. Files already written by a cancelled export stay.
+
 ---
 
 ## 11. Manifest outline

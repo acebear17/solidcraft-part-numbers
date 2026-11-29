@@ -1,0 +1,6 @@
+{
+  "entry": "export-bom",
+  "description": "Only the install that owns the registry writes a BOM export into it.",
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns this registry"}
+}

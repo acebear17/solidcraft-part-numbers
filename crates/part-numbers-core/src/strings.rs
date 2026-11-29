@@ -128,6 +128,14 @@ pub const BOM_REVISION: &str = "Revision";
 pub const BOM_QUANTITY: &str = "Quantity";
 pub const BOM_SUPERSEDED_BY: &str = "Superseded by";
 pub const BOM_OBSOLETE: &str = "Obsolete";
+pub const BOM_VOID: &str = "Void";
+pub const ERROR_EXPORT_ROW_TOO_LARGE: &str = "a row is larger than 1 MiB";
+pub const ERROR_EXPORT_TOO_MANY_FILES: &str = "the export needs more than 1000 files";
+
+/// "project ACME does not match ME in the number": the project column disagrees with the number.
+pub fn import_project_mismatch(column: &str, number: &str) -> String {
+    format!("project {column} does not match {number} in the number")
+}
 
 /// "PRT-00001 is also on row 3": a number used twice in one import file.
 pub fn import_repeated(pn: &str, row: usize) -> String {
