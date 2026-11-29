@@ -17,7 +17,15 @@
   ],
   "runtime": {
     "module": "part-numbers.wasm",
-    "commands": [],
+    "commands": [
+      "document.inspect",
+      "document.metadata.set",
+      "component.metadata.set",
+      "assembly.bom",
+      "drawing.sheet.set",
+      "drawing.revision.add",
+      "file.save_as"
+    ],
     "entries": [
       {
         "name": "refresh",
@@ -43,6 +51,290 @@
               "default": ""
             }
           }
+        }
+      },
+      {
+        "name": "assign",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Record type",
+              "description": "part, assembly, drawing, purchased or document."
+            },
+            "scheme": {
+              "type": "string",
+              "title": "Scheme",
+              "description": "Leave empty for the record type's scheme."
+            },
+            "codes": {
+              "type": "array",
+              "title": "Codes",
+              "items": {
+                "type": "string"
+              }
+            },
+            "free": {
+              "type": "array",
+              "title": "Free entry",
+              "items": {
+                "type": "string"
+              }
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Type a number by hand, or leave empty to get the next one."
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "save_as": {
+              "type": "boolean",
+              "title": "Save a copy named after the number"
+            }
+          }
+        }
+      },
+      {
+        "name": "assign-all",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Record type",
+              "description": "part, assembly, drawing, purchased or document."
+            },
+            "scheme": {
+              "type": "string",
+              "title": "Scheme",
+              "description": "Leave empty for the record type's scheme."
+            },
+            "codes": {
+              "type": "array",
+              "title": "Codes",
+              "items": {
+                "type": "string"
+              }
+            },
+            "free": {
+              "type": "array",
+              "title": "Free entry",
+              "items": {
+                "type": "string"
+              }
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "components": {
+              "type": "array",
+              "title": "Components",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Leave empty for every component without a number."
+            }
+          }
+        }
+      },
+      {
+        "name": "revise",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            }
+          }
+        }
+      },
+      {
+        "name": "release",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "sheet": {
+              "type": "string",
+              "title": "Drawing sheet",
+              "description": "Fill this sheet's title block and add a revision row."
+            },
+            "note": {
+              "type": "string",
+              "title": "Revision note"
+            }
+          }
+        }
+      },
+      {
+        "name": "supersede",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "old",
+            "new"
+          ],
+          "properties": {
+            "old": {
+              "type": "array",
+              "title": "Old part numbers",
+              "items": {
+                "type": "string"
+              }
+            },
+            "new": {
+              "type": "array",
+              "title": "New part numbers",
+              "items": {
+                "type": "string"
+              }
+            },
+            "interchangeability": {
+              "type": "string",
+              "title": "Interchangeable",
+              "enum": [
+                "two_way",
+                "one_way",
+                "none"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason"
+            },
+            "use_old_stock_first": {
+              "type": "boolean",
+              "title": "Use up old stock first"
+            }
+          }
+        }
+      },
+      {
+        "name": "obsolete",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "note": {
+              "type": "string",
+              "title": "Note"
+            }
+          }
+        }
+      },
+      {
+        "name": "void",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason"
+            }
+          }
+        }
+      },
+      {
+        "name": "take-over",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "required": [
+            "confirm"
+          ],
+          "properties": {
+            "confirm": {
+              "type": "boolean",
+              "title": "Make the other install read-only"
+            },
+            "display_name": {
+              "type": "string",
+              "title": "Your name",
+              "description": "Shown on the numbers you create."
+            }
+          }
+        }
+      },
+      {
+        "name": "edit-record",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "manufacturer": {
+              "type": "string",
+              "title": "Manufacturer"
+            },
+            "mpn": {
+              "type": "string",
+              "title": "Manufacturer part number"
+            },
+            "supplier": {
+              "type": "string",
+              "title": "Supplier"
+            },
+            "file_ref": {
+              "type": "string",
+              "title": "File",
+              "description": "A path inside the registry folder."
+            }
+          }
+        }
+      },
+      {
+        "name": "check-design",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
         }
       }
     ],
@@ -125,7 +417,10 @@
           "write": true
         }
       ],
-      "clock": true
+      "clock": true,
+      "command_groups": [
+        "file"
+      ]
     }
   },
   "updates": {

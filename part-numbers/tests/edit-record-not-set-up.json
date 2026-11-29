@@ -1,0 +1,6 @@
+{
+  "entry": "edit-record",
+  "description": "An empty registry folder edits nothing.",
+  "params": {"pn": "P-000001", "description": "Bracket"},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

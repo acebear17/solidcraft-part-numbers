@@ -1,0 +1,7 @@
+{
+  "entry": "take-over",
+  "description": "Taking over another install's registry needs a confirmation.",
+  "params": {"confirm": false, "display_name": "Robin Example"},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "confirm to take over"}
+}

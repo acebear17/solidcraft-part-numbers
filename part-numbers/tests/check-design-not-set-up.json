@@ -1,0 +1,5 @@
+{
+  "entry": "check-design",
+  "description": "An empty registry folder has nothing to check against.",
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

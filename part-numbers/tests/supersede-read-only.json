@@ -1,0 +1,7 @@
+{
+  "entry": "supersede",
+  "description": "A folder another install owns links nothing here.",
+  "params": {"old": ["P-000001"], "new": ["P-000002"]},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns"}
+}

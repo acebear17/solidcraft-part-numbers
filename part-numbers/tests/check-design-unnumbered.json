@@ -1,0 +1,6 @@
+{
+  "entry": "check-design",
+  "description": "A read-only install can check the open design; a new design has no part number yet.",
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"reply": {"result": {"pn": null, "revision": null, "status": null, "warnings": [{"code": "no_number", "message": "This design has no part number"}]}}}
+}

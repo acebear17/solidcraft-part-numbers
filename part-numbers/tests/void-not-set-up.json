@@ -1,0 +1,6 @@
+{
+  "entry": "void",
+  "description": "An empty registry folder voids nothing.",
+  "params": {"pn": "P-000001", "reason": "Typo"},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

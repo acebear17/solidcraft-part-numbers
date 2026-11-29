@@ -1,0 +1,6 @@
+{
+  "entry": "assign-all",
+  "description": "An empty registry folder assigns no numbers.",
+  "params": {},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

@@ -58,6 +58,60 @@ pub fn explain_project(project: &str) -> String {
     format!("Project {project}")
 }
 
+// Stage 4: record and design entries (§5, §6.2, §6.4, §7).
+pub const ERROR_NOT_SET_UP: &str = "set up the registry first";
+pub const ERROR_NO_DESIGN: &str = "open a design first";
+pub const ERROR_NO_TARGET: &str = "this design has no number from the registry; enter a part number";
+pub const ERROR_ALREADY_OWNER: &str = "this install already owns the registry";
+pub const ERROR_CONFIRM_TAKE_OVER: &str =
+    "taking over makes the other install read-only; confirm to take over this registry";
+pub const ERROR_PURCHASED_ONLY: &str = "manufacturer, MPN and supplier are for purchased records only";
+pub const ERROR_DOCUMENT_ONLY: &str = "a file reference is for document records only";
+pub const ERROR_FILE_REF: &str = "enter a plain relative path inside the registry folder";
+pub const ERROR_FILE_NAME: &str = "the file name template gives an empty name";
+pub const ERROR_TEXT_FIELD: &str = "enter text, or leave it empty to clear the field";
+pub const RELEASE_NOTE: &str = "Released";
+pub const BULK_PROGRESS: &str = "Assigning numbers";
+
+/// "{pn} is not in the registry": a number typed or found in a design that has no record.
+pub fn unknown_number(pn: &str) -> String {
+    format!("{pn} is not in the registry")
+}
+
+/// The warning logged when this install takes over a registry another install owned.
+pub fn took_over(owner: &str) -> String {
+    format!("took over the registry from install {owner}; that install is now read-only")
+}
+
+pub const CHECK_NO_NUMBER: &str = "This design has no part number";
+pub const CHECK_NOT_LINKED: &str = "This design's part number is not linked to the registry; use Assign number";
+
+pub fn check_unknown(pn: &str) -> String {
+    format!("{pn} is not in the registry")
+}
+
+pub fn check_mismatch(design_pn: &str, registry_pn: &str) -> String {
+    format!("The design says {design_pn}, but its registry record is {registry_pn}")
+}
+
+/// "Use B instead" (§5) for a superseded or obsolete part with active replacements.
+pub fn check_use_instead(pn: &str, status: &str, replacements: &str) -> String {
+    format!("{pn} is {status}. Use {replacements} instead")
+}
+
+pub fn check_status(pn: &str, status: &str) -> String {
+    format!("{pn} is {status}")
+}
+
+pub fn check_revision(design: &str, registry: &str) -> String {
+    format!("The design is at revision {design}, the registry at {registry}")
+}
+
+pub const STATUS_WORD_SUPERSEDED: &str = "superseded";
+pub const STATUS_WORD_OBSOLETE: &str = "obsolete";
+pub const STATUS_WORD_VOID: &str = "void";
+pub const CHECK_NONE: &str = "no revision";
+
 impl core::fmt::Display for crate::error::Error {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         use crate::error::Error as E;

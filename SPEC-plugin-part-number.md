@@ -236,7 +236,7 @@ SolidCraft plugins currently have no append, no create-if-absent, and writes are
 
 ### 7.1 Where values are written (Q13)
 - Core design properties: `part_number`, `revision`, `description` (design and component metadata).
-- Plugin-only data under the reverse-DNS key `io.github.acebear17.partnumbers`: internal record id, scheme, registry id.
+- Plugin-only data under the reverse-DNS key `io.github.acebear17.partnumbers`: internal record id and scheme (name and version). A registry id waits for shared-folder mode (§6.5): with one registry per install there is nothing to tell apart yet.
 - A future PDM therefore inherits the number, revision and description directly.
 
 ### 7.2 Assigning to a design (Q12, Q18)
