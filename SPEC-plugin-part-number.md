@@ -204,10 +204,15 @@ All filenames are computable, because plugins cannot list folders.
     000500-000999.json
   index/
     <bucket>.json        visible pn → internal id, bucketed by hash of pn
+  slots/<k>/             shared mode only (§6.5): member k's own counters.json,
+    counters.json        records/ and index/, in the same layout as the root
+    records/…
+    index/…
 ```
 
 - Index buckets: 256 files, `index/00.json` to `index/ff.json`; the bucket is the 64-bit FNV-1a hash of the part number's UTF-8 bytes, modulo 256. Changing the hash is a format change.
 - Internal ids start at 0, are never reused and stop below 1,000,000 (six-digit shard names). `counters.json` holds `next_id`.
+- The root files are slot 0, the owner's. A shared registry (§6.5) adds one folder per member under `slots/`; the root files keep the same names and contents, so a registry that is never shared looks exactly as before.
 
 - Every file stays well under the 1 MiB plugin read/write limit.
 - Size limits: one record is at most 64 KiB as JSON (a very long history is refused with a clear error). A full shard of typical records is about half the limit; a change that would take a shard or index bucket past 1 MiB is refused as a whole and nothing is written.
@@ -218,15 +223,21 @@ All filenames are computable, because plugins cannot list folders.
 SolidCraft plugins currently have no append, no create-if-absent, and writes are published by an overwriting rename, so concurrent writers could lose data. At launch:
 - On first setup the plugin creates a random **install ID** (kept in per-user plugin storage) and writes it to `owner.json`.
 - Any other install sees a different ID and opens the registry **read-only**.
-- **Take over registry** (with a warning) handles a replaced or reinstalled PC.
+- **Take over registry** (with a warning) handles a replaced or reinstalled PC. A member that takes over retires its own share and writes slot 0 from then on.
+- The owner can also let other installs write, each to its own files (§6.5). Every other install stays read-only.
 
-### 6.5 Shared-folder (multi-user) mode — later
-- Switches on only once SolidCraft offers plugin file operations for create-if-absent (`files.create-new`) and append (`files.append`), to be proposed and implemented upstream as a separate piece of work (Q30 b). Builds on PR #21808 (folder listing) and issue #20821 (catchable errors, file info).
-- The plugin detects the new capability through `host` and enables the mode; no data migration.
-- On mounts where exclusive create is unreliable, issuing numbers is refused and the registry is read-only, with an override setting that shows a warning (Q9). How the plugin detects such mounts is an open item (§14).
+### 6.5 Shared registry (multi-user) — owner-written slots
+Several installs write one registry folder without new host file operations, because no file ever has two writers.
+- **Share registry** (owner only): sets the owner's share, a whole percent of every range. It is refused when the registry already uses record ids or running numbers past that share. `config.json` moves to `schema_version` 2 and gains a `shared` section; nothing else changes.
+- **Show install ID** (any install) logs `This computer's install ID: <id>`. The owner enters it in **Add member** with a name and a share. Each member gets the next slot (1, 2, …) and the next free share, in thousandths of every running-number range and of the record ids. Shard names stay aligned, because a thousandth of the ids (1,000) is two whole shards.
+- Only the owner writes `config.json` and the root files. Member k writes only `slots/k/`: its own `counters.json`, `records/` and `index/`. Reads (search, lookups, duplicate checks, the panel) go over every slot.
+- Shares are **append-only**: once given, a share never moves, shrinks or goes to anyone else. **Retire member** (confirmed) stops a member writing for good; its share and its slot are never reused, and its records stay readable. The plugin refuses to save a `shared` section that breaks this.
+- An install is a member only while `config.json` lists it as active. An install whose copy of the folder is behind sees itself as not a member and stays read-only; a retired member that has not yet seen the retirement can still write only its own slot and its own share, so no number repeats.
+- Records belong to the slot that issued them. Revise, release, obsolete, void, edit and supersede are refused on another slot's records (*was issued by another member of the shared registry*).
+- Numbers that did not come from the counter: a member cannot type or import numbers. The owner may, but not inside a member's share; a number past every share is kept for the owner and later shares start after it. Shared registries issue only schemes with a running number. Shop settings and CSV import stay owner-only.
 
 ### 6.6 Registry unreachable (Q10, Q20)
-- No offline number blocks.
+- No offline number blocks: numbers are issued only while the folder is reachable. A shared registry's member shares (§6.5) are not offline blocks; a member issues from its share only with the folder connected.
 - The panel shows the last cached copy, read-only, with an **Offline** badge. Assign / Revise / Supersede / Void are disabled until the folder is back.
 - The cache holds the most recently used records only (id, number, type, revision, status and the first 80 characters of the description), newest first, within 40 KiB of per-user storage; the rest is left for settings. With nothing cached the panel shows **Registry unreachable**. Search runs over the cached rows only.
 - An empty registry folder on a computer that has cached rows is treated the same way: it is most likely a network drive mounted on an empty folder that is not connected. **Set up registry** there needs **Start a new registry** ticked, so a new registry is not started next to the real one by mistake; starting one clears the cached rows. The same applies after pointing the grant at a new, empty folder (§6.1): the panel shows the previous registry's rows as Offline until a new registry is set up there.
@@ -270,7 +281,7 @@ The panel is titled **Records**; the host already puts the plugin name in front 
 The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains are shown as indented tables.
 
 ### 9.2 Ribbon commands
-Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
+Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry · Share registry · Add member · Retire member · Show install ID.
 
 ### 9.3 Live warnings
 The tab flags a missing number, a superseded or obsolete part in use, and a number that is not in the registry. The plugin declares no listener: a listener cannot update the panel, and the `ui@0.1` tabs widget has no on-open event, so every panel update checks the open design and its components again (`document.inspect`, `component.list`, `component.metadata`, all read-only). The **Check design** button runs the same check on demand. Registry lookups need the registry folder; without it the tab shows only what the design itself holds.
@@ -386,8 +397,8 @@ Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
 ## 14. Open items
 1. ~~**`min_host_version`**~~: settled at 0.51.2 (§11).
 2. ~~**Offline cache size**~~: recently used rows only, within 40 KiB (§6.6).
-3. **Unreliable-mount detection (multi-user mode)**: plugins cannot see the filesystem type. Needs either a host-provided capability check in the upstream file-API work, or a manual "this is a shared folder" setting.
-4. **Upstream file API** (`files.create-new`, `files.append`): separate piece of work; blocks multi-user mode only.
+3. ~~**Unreliable-mount detection (multi-user mode)**~~: no longer needed. Shared mode (§6.5) never has two writers on one file, so it does not rely on exclusive create.
+4. ~~**Upstream file API** (`files.create-new`, `files.append`)~~: not needed for multi-user mode; owner-written slots (§6.5) work with today's file API.
 5. ~~**Automated UI testing**~~: the control channel's `plugin.install` (with `dry_run`) and `ui.screenshot` work for this (`skills/testing/SKILL.md`). `solidcraft-cli plugin test` runs manifest cases against the real runtime.
 6. ~~**Components on the This design tab**~~: `component.list` and `component.metadata` give each component's number, revision and record link (§9.1).
 7. ~~**Offline mode on the real host**~~: an empty folder (a drive that is not connected) shows the cached copy (§6.6). A missing folder still fails the run in the host before the plugin starts; that stays a host limitation.

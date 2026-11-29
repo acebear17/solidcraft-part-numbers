@@ -10,6 +10,15 @@ still open. The plugin has a docked **Records** panel for searching and filterin
 viewing shop settings, and commands to assign numbers, revise, release, supersede, obsolete and
 void them, and to import and export CSV and BOMs.
 
+### Sharing a registry
+
+By default one computer owns the registry and every other computer sees it read-only. To let
+more people issue numbers, the owner runs **Share registry**, and each new member runs **Show
+install ID** and sends the ID to the owner, who runs **Add member**. Each member writes only
+its own files under `slots/` and issues numbers from its own fixed share of every range, so two
+computers never write the same file and no number is issued twice. **Retire member** stops a
+member for good; its share is never reused. See spec §6.5.
+
 ## Install
 
 You need SolidCraft 0.51.2 or later, on the desktop (plugins do not run in the web build).
