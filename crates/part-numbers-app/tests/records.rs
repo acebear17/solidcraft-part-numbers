@@ -436,7 +436,10 @@ fn assign_asks_before_a_likely_duplicate() {
     open_design(&mut host, json!({}), json!({}));
     assign(&mut host, json!({"description": "ACME shaft"}));
     open_design(&mut host, json!({}), json!({}));
-    assign(&mut host, json!({"description": "ACME mounting bracket", "type": "drawing"}));
+    assign(
+        &mut host,
+        json!({"description": "ACME mounting bracket", "type": "drawing"}),
+    );
 }
 
 #[test]
@@ -448,7 +451,10 @@ fn void_and_superseded_records_are_not_duplicates() {
     let old = assign(&mut host, json!({"description": "ACME bracket"}));
     open_design(&mut host, json!({}), json!({}));
     let new = assign(&mut host, json!({"description": "ACME shaft"}));
-    ok(host.run("supersede", json!({"old": old["pn"], "new": new["pn"], "reason": "Stronger"})));
+    ok(host.run(
+        "supersede",
+        json!({"old": old["pn"], "new": new["pn"], "reason": "Stronger"}),
+    ));
     open_design(&mut host, json!({}), json!({}));
     assign(&mut host, json!({"description": "ACME bracket"}));
 }

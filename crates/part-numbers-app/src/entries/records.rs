@@ -14,8 +14,8 @@ use part_numbers_core::record::{
 use part_numbers_core::registry::{Config, Placement};
 use part_numbers_core::revision::{self, Revision};
 use part_numbers_core::scheme::{Built, Inputs};
-use part_numbers_core::{similar, supersession};
 use part_numbers_core::{Error, METADATA_NAMESPACE, strings as s, time};
+use part_numbers_core::{similar, supersession};
 use serde_json::{Map, Value, json};
 
 pub const ENTRIES: &[EntrySpec] = &[
