@@ -22,8 +22,8 @@ member for good; its share is never reused. See spec §6.5.
 **Check registry** on the Settings tab reads the registry's settings, counters, records and the
 index files those records belong in, changes nothing, and lists damaged files, repeated numbers,
 counters that fell behind and broken replacement links or index entries. Any computer can run
-it, including read-only ones. A registry too large for one run gets a partial report that says
-so. See spec §9.2.
+it, including read-only ones. One run checks about 300 records in full; a larger registry gets a
+partial report that says which part was skipped. See spec §9.2.
 
 ## Install
 

@@ -50,6 +50,9 @@ fn check_registry(host: &mut impl Host) -> Result<Value, HostError> {
 /// check before the scan and the log after it.
 pub const SCAN_CALLS: usize = 220;
 
+/// Shards read between two cancel checks.
+const SHARDS_PER_CANCEL_CHECK: u64 = 8;
+
 /// The scan's host calls left.
 struct Budget(usize);
 
@@ -64,8 +67,9 @@ impl Budget {
     }
 }
 
-/// Reads `config.json`, every slot's counters and shards, and the index buckets their records
-/// belong in. Stops early, marked incomplete, when the call budget runs out.
+/// Reads `config.json`, then every slot's counters and shards, then with the calls left the
+/// index buckets the records belong in. Records come first: without them nothing else can be
+/// checked. Stops early, marked incomplete, when the records do not fit the call budget.
 fn scan(host: &mut impl Host) -> Result<Scan, HostError> {
     // The config read is the first call.
     let mut budget = Budget(SCAN_CALLS - 1);
@@ -87,11 +91,21 @@ fn scan(host: &mut impl Host) -> Result<Scan, HostError> {
     let mut scans = Vec::new();
     let mut complete = true;
     for (slot, block) in slots {
-        let (out, done) = scan_slot(host, slot, block, &mut budget, &mut bad_files)?;
+        let (out, done) = scan_records(host, slot, block, &mut budget, &mut bad_files)?;
         scans.push(out);
         if !done {
             complete = false;
             break;
+        }
+    }
+    let mut unread_index = 0;
+    for out in &mut scans {
+        if complete {
+            unread_index += scan_index(host, out, &mut budget, &mut bad_files)?;
+        } else {
+            // No index was read, so no record is called missing from it.
+            let buckets: Vec<u64> = out.records.iter().map(|r| reg::bucket_of(&r.pn)).collect();
+            out.bad_buckets.extend(buckets);
         }
     }
     Ok(Scan {
@@ -99,11 +113,12 @@ fn scan(host: &mut impl Host) -> Result<Scan, HostError> {
         slots: scans,
         bad_files,
         complete,
+        unread_index,
     })
 }
 
-/// One slot's files, and whether they were all read.
-fn scan_slot(
+/// One slot's counters and shards, and whether they were all read.
+fn scan_records(
     host: &mut impl Host,
     slot: u64,
     block: Block,
@@ -131,14 +146,14 @@ fn scan_slot(
     // Shards up to the counter must all be there; past it, records the counter missed are
     // read until the first shard that does not exist.
     let (low, high) = reg::id_range(block);
+    let first = reg::shard_of(low);
     let expected_end = out.counters.as_ref().map_or(0, |c| c.next_id.div_ceil(reg::SHARD_SIZE));
-    let mut done = true;
-    for shard in reg::shard_of(low)..high.div_ceil(reg::SHARD_SIZE) {
-        if !budget.take(2) {
-            done = false;
-            break;
+    for shard in first..high.div_ceil(reg::SHARD_SIZE) {
+        let check_cancel = (shard - first).is_multiple_of(SHARDS_PER_CANCEL_CHECK);
+        if !budget.take(1 + usize::from(check_cancel)) {
+            return Ok((out, false));
         }
-        if host.cancelled() {
+        if check_cancel && host.cancelled() {
             return Err(HostError::Cancelled);
         }
         let path = reg::slot_path(slot, &reg::shard_path(shard));
@@ -154,16 +169,27 @@ fn scan_slot(
             },
         }
     }
-    // Only the buckets this slot's numbers belong in: all 256 would not fit the budget.
+    Ok((out, true))
+}
+
+/// The index buckets a slot's records belong in, as far as the budget goes (all 256 would not
+/// fit it). Returns how many were left unread.
+fn scan_index(
+    host: &mut impl Host,
+    out: &mut SlotScan,
+    budget: &mut Budget,
+    bad_files: &mut Vec<Problem>,
+) -> Result<usize, HostError> {
     let buckets: BTreeSet<u64> = out.records.iter().map(|r| reg::bucket_of(&r.pn)).collect();
+    let mut unread = 0;
     for bucket in buckets {
-        if !done || !budget.take(1) {
+        if !budget.take(1) {
             // Not read, so its numbers are not called missing from it.
-            done = false;
+            unread += 1;
             out.bad_buckets.insert(bucket);
             continue;
         }
-        let path = reg::slot_path(slot, &reg::index_path(bucket));
+        let path = reg::slot_path(out.slot, &reg::index_path(bucket));
         if let Some(bytes) = host.read_file(&path)? {
             match reg::decode_bucket(bucket, &bytes) {
                 Ok(file) => out.index.extend(file.entries),
@@ -174,5 +200,5 @@ fn scan_slot(
             }
         }
     }
-    Ok((out, done))
+    Ok(unread)
 }

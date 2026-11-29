@@ -476,6 +476,11 @@ pub const CHECK_TOO_LARGE: &str = "larger than 1 MiB";
 pub const ERROR_CHECK_OFFLINE: &str = "the registry folder cannot be reached, so it cannot be checked";
 pub const CHECK_INCOMPLETE: &str = "Registry too large to check at once; some files were not read.";
 
+/// The first line when every record was read but some index files were not.
+pub fn check_index_partial(n: usize) -> String {
+    format!("Index only partly checked; {n} index files not read.")
+}
+
 /// A registry file the check could not read.
 pub fn check_bad_file(file: &str, reason: &str) -> String {
     format!("{file}: cannot be read ({reason})")

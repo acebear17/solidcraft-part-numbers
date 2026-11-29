@@ -141,6 +141,38 @@ mod helpers {
         }
     }
 
+    /// The ACME registry with `n` healthy Simple records in place of its own.
+    pub fn big(n: u64) -> FakeHost {
+        let mut host = acme_host();
+        let template = host.file_json(SHARD).unwrap()["records"][1].clone();
+        host.files
+            .retain(|path, _| !path.starts_with("records/") && !path.starts_with("index/"));
+        let mut shards: BTreeMap<u64, Vec<Value>> = BTreeMap::new();
+        let mut buckets: BTreeMap<u64, serde_json::Map<String, Value>> = BTreeMap::new();
+        for id in 0..n {
+            let seq = format!("{:05}", id + 1);
+            let pn = format!("PRT-{seq}");
+            let mut r = template.clone();
+            r["id"] = json!(id);
+            r["pn"] = json!(pn);
+            r["segments"] = json!(["PRT", "-", seq]);
+            r["supersession"] = json!({});
+            shards.entry(id / reg::SHARD_SIZE).or_default().push(r);
+            buckets.entry(reg::bucket_of(&pn)).or_default().insert(pn, json!(id));
+        }
+        for (shard, records) in shards {
+            let value = json!({"schema_version": 1, "shard": shard, "records": records});
+            put_json(&mut host, &reg::shard_path(shard), &value);
+        }
+        for (bucket, entries) in buckets {
+            let value = json!({"schema_version": 1, "bucket": bucket, "entries": entries});
+            put_json(&mut host, &reg::index_path(bucket), &value);
+        }
+        let counters = json!({"schema_version": 1, "next_id": n, "counters": {"Simple": n}});
+        put_json(&mut host, reg::COUNTERS_FILE, &counters);
+        host
+    }
+
     /// The check's report and how many host calls it made.
     pub fn counted(host: &mut FakeHost) -> (Vec<String>, usize) {
         let mut counting = Counting { host, calls: 0 };
@@ -331,6 +363,27 @@ fn the_check_stays_inside_the_host_call_budget() {
         assert_eq!(lines, [s::CHECK_FINE]);
         assert!(calls < 64, "{calls} host calls");
     }
+}
+
+#[test]
+fn a_few_hundred_records_are_checked_in_full() {
+    let (lines, calls) = counted(&mut big(300));
+    assert_eq!(lines, [s::CHECK_FINE]);
+    assert!(calls < 256, "{calls} host calls");
+}
+
+#[test]
+fn a_registry_whose_index_does_not_fit_still_checks_every_record() {
+    let n = 2000;
+    let mut host = big(n);
+    // The counter falls one behind the last number issued.
+    let counters = json!({"schema_version": 1, "next_id": n, "counters": {"Simple": n - 1}});
+    put_json(&mut host, reg::COUNTERS_FILE, &counters);
+    let (lines, calls) = counted(&mut host);
+    assert!(calls < 256, "{calls} host calls");
+    let unread = (1..=reg::INDEX_BUCKETS as usize).find(|&k| lines[0] == s::check_index_partial(k));
+    assert!(unread.is_some(), "{lines:?}");
+    assert_eq!(lines[1..], [s::check_counter_behind(reg::COUNTERS_FILE, "PRT-02000")]);
 }
 
 #[test]

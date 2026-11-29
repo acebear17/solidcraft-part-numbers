@@ -58,6 +58,9 @@ pub struct Scan {
     /// False when the scan stopped before reading every file. Links and index entries are then
     /// not blamed on records that may sit in the files left unread.
     pub complete: bool,
+    /// Index files left unread to stay inside the call budget. They are in their slot's
+    /// `bad_buckets`, so the records that belong in them are not called missing.
+    pub unread_index: usize,
 }
 
 /// One thing wrong in the registry.
@@ -65,6 +68,8 @@ pub struct Scan {
 pub enum Problem {
     /// The scan stopped before reading every file.
     Incomplete,
+    /// Every record was read, but this many index files were not.
+    IndexPartial(usize),
     BadFile {
         file: String,
         reason: String,
@@ -110,6 +115,7 @@ impl Problem {
     pub fn line(&self) -> String {
         match self {
             Self::Incomplete => s::CHECK_INCOMPLETE.into(),
+            Self::IndexPartial(n) => s::check_index_partial(*n),
             Self::BadFile { file, reason } => s::check_bad_file(file, reason),
             Self::DuplicateNumber(pn) => s::check_duplicate_number(pn),
             Self::DuplicateId(id) => s::check_duplicate_id(*id),
@@ -146,6 +152,8 @@ pub fn check(scan: &Scan) -> Vec<Problem> {
     let mut out = Vec::new();
     if !scan.complete {
         out.push(Problem::Incomplete);
+    } else if scan.unread_index > 0 {
+        out.push(Problem::IndexPartial(scan.unread_index));
     }
     out.extend(scan.bad_files.iter().cloned());
     let all: Vec<(&SlotScan, &Record)> = scan
@@ -419,6 +427,7 @@ mod tests {
             slots: vec![slot(0, Block::WHOLE, records)],
             bad_files: vec![],
             complete: true,
+            unread_index: 0,
         }
     }
 
@@ -439,6 +448,7 @@ mod tests {
             slots,
             bad_files: vec![],
             complete: true,
+            unread_index: 0,
         }
     }
 
@@ -634,5 +644,19 @@ mod tests {
         scan.slots[0].index.insert("PRT-00009".into(), 9);
         scan.complete = false;
         assert_eq!(lines(&scan), [s::CHECK_INCOMPLETE]);
+    }
+
+    #[test]
+    fn unread_index_files_are_counted_and_their_records_not_called_missing() {
+        let mut a = record(0, 1);
+        a.supersession.superseded_by.push(link(7));
+        let mut scan = single(vec![a]);
+        scan.slots[0].index.clear();
+        scan.slots[0].bad_buckets.insert(bucket_of("PRT-00001"));
+        scan.unread_index = 1;
+        assert_eq!(
+            lines(&scan),
+            [s::check_index_partial(1), s::check_missing_link("PRT-00001", 7)]
+        );
     }
 }
