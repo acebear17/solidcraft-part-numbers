@@ -320,7 +320,7 @@ pub(super) enum Fix {
     /// It already matches the registry, or has no number to fix.
     Keep,
     /// Write this record's number, revision, description and link.
-    Write(Record),
+    Write(Box<Record>),
     /// Left as it is, with the reason.
     NotFixable(String),
 }
@@ -357,7 +357,7 @@ pub(super) fn plan_fix<H: Host>(store: &Store<'_, H>, item: &DesignInfo) -> Resu
         && trimmed(&item.revision) == trimmed(&target.revision)
         && trimmed(&item.description) == trimmed(&target.description)
         && item.record_id == Some(target.id);
-    Ok(if same { Fix::Keep } else { Fix::Write(target) })
+    Ok(if same { Fix::Keep } else { Fix::Write(Box::new(target)) })
 }
 
 /// The open design's components with their own values, the first [`MAX_PARTS_CHECKED`] like

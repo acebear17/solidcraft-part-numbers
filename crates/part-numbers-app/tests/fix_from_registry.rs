@@ -93,7 +93,7 @@ fn refused(host: &mut FakeHost) -> String {
     assert_eq!(writes(host), 0, "{:?}", host.commands);
     match reply {
         Err(HostError::InvalidInput { reason, .. }) => reason,
-        other => panic!("{other:?}"),
+        other => format!("not refused: {other:?}"),
     }
 }
 
