@@ -19,6 +19,8 @@
     "module": "part-numbers.wasm",
     "commands": [
       "document.inspect",
+      "component.list",
+      "component.metadata",
       "document.metadata.set",
       "component.metadata.set",
       "assembly.bom",
@@ -780,7 +782,7 @@
                 "widget": {
                   "group": [
                     9,
-                    10
+                    27
                   ]
                 }
               },
@@ -1165,6 +1167,47 @@
                       "child": 14
                     }
                   ]
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Design",
+                      "child": 10
+                    },
+                    {
+                      "label": "Components",
+                      "child": 28
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/design_parts",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "component",
+                        "label": "Component"
+                      },
+                      {
+                        "key": "pn",
+                        "label": "Number"
+                      },
+                      {
+                        "key": "revision",
+                        "label": "Rev"
+                      },
+                      {
+                        "key": "result",
+                        "label": "Result"
+                      }
+                    ],
+                    "select": "none"
+                  }
                 }
               }
             ]

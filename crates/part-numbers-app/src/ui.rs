@@ -102,6 +102,8 @@ pub const SHOP_BIND: &str = "/shop";
 
 /// This design tab: what the last check found, one row per item (§7.1).
 pub const DESIGN_BIND: &str = "/design";
+/// This design tab: one row per component, problems first (§7.1).
+pub const PARTS_BIND: &str = "/design_parts";
 
 /// What the This-design tab's button runs.
 pub const CHECK_DESIGN_ENTRY: &str = "check-design";
@@ -169,7 +171,7 @@ pub fn panel() -> Panel {
         // 4: Registry
         Widget::Group(vec![7, 8]),
         // 5: This design
-        Widget::Group(vec![9, 10]),
+        Widget::Group(vec![9, 27]),
         // 6: Settings
         Widget::Group(vec![11, 26]),
         // 7
@@ -272,6 +274,17 @@ pub fn panel() -> Panel {
         ),
         // 26: Settings sub-tabs, so no page runs past the panel's bottom edge.
         Widget::Tabs(vec![(s::TAB_TYPES, 12), (s::TAB_CODES, 13), (s::TAB_OTHER, 14)]),
+        // 27: This design sub-tabs
+        Widget::Tabs(vec![(s::TAB_DESIGN, 10), (s::TAB_COMPONENTS, 28)]),
+        table(
+            PARTS_BIND,
+            vec![
+                col("component", s::COLUMN_COMPONENT),
+                col("pn", s::COLUMN_NUMBER),
+                col("revision", s::COLUMN_REVISION),
+                col("result", s::COLUMN_RESULT),
+            ],
+        ),
     ];
     Panel {
         id: s::PANEL_ID,

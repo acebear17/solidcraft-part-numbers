@@ -80,7 +80,13 @@ fn a_numbered_design_has_no_warnings() {
     assert_eq!(reply["pn"], pns[0]);
     assert_eq!(reply["status"], "active");
     assert!(codes(&reply).is_empty(), "{reply}");
-    assert!(host.commands.iter().all(|(c, _)| c == "document.inspect"));
+    // Only reads: the design, then its component list.
+    let read = ["document.inspect", "component.list"];
+    assert!(
+        host.commands.iter().all(|(c, _)| read.contains(&c.as_str())),
+        "{:?}",
+        host.commands
+    );
 }
 
 #[test]
@@ -185,4 +191,189 @@ fn check_design_shows_its_result_on_the_this_design_tab() {
     assert_eq!(design_row(&host, s::COLUMN_NUMBER), ["NOPE-1"]);
     assert_eq!(design_row(&host, s::DESIGN_WARNING), [s::check_unknown("NOPE-1")]);
     assert!(design_row(&host, s::DESIGN_RESULT).is_empty());
+}
+
+#[test]
+fn every_panel_update_checks_the_design_again() {
+    let (mut host, pns) = registry();
+    open_numbered(&mut host, &pns[0], "01");
+    ok(host.run("refresh", json!({})));
+    assert_eq!(design_row(&host, s::DESIGN_RESULT), [s::DESIGN_OK]);
+
+    // The design changed since; the next panel update says so without pressing Check design.
+    open_design(&mut host, json!({}), json!({}));
+    ok(host.run("search", json!({"query": ""})));
+    assert_eq!(design_row(&host, s::COLUMN_NUMBER), [s::STATUS_NOT_SET]);
+    assert_eq!(design_row(&host, s::COLUMN_REVISION), [s::CHECK_NO_REVISION]);
+    assert_eq!(design_row(&host, s::DESIGN_WARNING), [s::CHECK_NO_NUMBER]);
+}
+
+#[test]
+fn with_no_design_open_the_tab_says_so_and_reads_nothing() {
+    let (mut host, _) = registry();
+    host.design_token = Value::Null;
+    host.commands.clear();
+    ok(host.run("refresh", json!({})));
+    assert_eq!(design_row(&host, s::COLUMN_ITEM), [s::DESIGN_NONE_OPEN]);
+    assert!(host.commands.is_empty(), "{:?}", host.commands);
+}
+
+#[test]
+fn without_a_registry_the_tab_shows_only_the_design_itself() {
+    let mut host = FakeHost::new();
+    host.design_token = json!("design-1");
+    open_design(&mut host, json!({"part_number": "ACME-1", "revision": "B"}), json!({}));
+    ok(host.run("refresh", json!({})));
+    assert_eq!(design_row(&host, s::COLUMN_NUMBER), ["ACME-1"]);
+    assert_eq!(design_row(&host, s::COLUMN_REVISION), ["B"]);
+    assert!(design_row(&host, s::DESIGN_WARNING).is_empty());
+    assert!(design_row(&host, s::DESIGN_RESULT).is_empty());
+}
+
+/// Gives the open design components `(id, name, metadata reply)`.
+fn components(host: &mut FakeHost, parts: &[(u64, &str, Value)]) {
+    let mut nodes = vec![json!({"id": 0, "name": "Design", "parent": null})];
+    for (id, name, reply) in parts {
+        nodes.push(json!({"id": id, "name": name, "parent": 0}));
+        let mut reply = reply.clone();
+        reply["component"] = json!(id);
+        reply["name"] = json!(name);
+        host.replies.insert(format!("component.metadata#{id}"), reply);
+    }
+    host.replies
+        .insert("component.list".into(), json!({"components": nodes}));
+}
+
+/// The Components tab as `(component, number, revision, result)` rows.
+fn part_rows(host: &FakeHost) -> Vec<[String; 4]> {
+    let cell = |i: usize, key: &str| {
+        host.panel_text(&format!("/design_parts/{i}/{key}"))
+            .unwrap_or("")
+            .to_owned()
+    };
+    (0..)
+        .take_while(|i| host.panel_text(&format!("/design_parts/{i}/id")).is_some())
+        .map(|i| {
+            [
+                cell(i, "component"),
+                cell(i, "pn"),
+                cell(i, "revision"),
+                cell(i, "result"),
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn the_components_tab_checks_each_component_problems_first() {
+    let (mut host, pns) = registry();
+    open_numbered(&mut host, &pns[0], "01");
+    let id = record_id(&host, &pns[1]);
+    let pn = pns[1].as_str().unwrap_or_default();
+    components(
+        &mut host,
+        &[
+            (
+                3,
+                "Bracket",
+                json!({"part_number": pn, "revision": "01", "metadata": {METADATA_NAMESPACE: {"record_id": id}}}),
+            ),
+            (5, "Spacer", json!({"metadata": {}})),
+            (7, "Washer", json!({"part_number": "NOPE-9", "metadata": {}})),
+        ],
+    );
+    ok(host.run("refresh", json!({})));
+    let rows = part_rows(&host);
+    assert_eq!(rows.len(), 3, "{rows:?}");
+    assert_eq!(
+        rows[0],
+        [
+            "Spacer".to_owned(),
+            String::new(),
+            String::new(),
+            s::PART_NO_NUMBER.to_owned()
+        ]
+    );
+    assert_eq!(rows[1][0], "Washer");
+    assert_eq!(rows[1][3], s::check_unknown("NOPE-9"));
+    assert_eq!(
+        rows[2],
+        [
+            "Bracket".to_owned(),
+            pn.to_owned(),
+            "01".to_owned(),
+            s::DESIGN_OK.to_owned()
+        ]
+    );
+    // Each component is read once, by id.
+    let asked: Vec<&Value> = host
+        .commands
+        .iter()
+        .filter(|(c, _)| c == "component.metadata")
+        .map(|(_, a)| &a["component"])
+        .collect();
+    assert_eq!(asked, [&json!(3), &json!(5), &json!(7)]);
+}
+
+#[test]
+fn the_components_tab_flags_a_stale_revision_and_a_moved_number() {
+    let (mut host, pns) = registry();
+    host.run("revise", json!({"pn": pns[0]})).unwrap();
+    open_numbered(&mut host, &pns[1], "01");
+    let id0 = record_id(&host, &pns[0]);
+    let pn0 = pns[0].as_str().unwrap_or_default();
+    let pn1 = pns[1].as_str().unwrap_or_default();
+    components(
+        &mut host,
+        &[
+            (
+                2,
+                "Old",
+                json!({"part_number": pn0, "revision": "01", "metadata": {METADATA_NAMESPACE: {"record_id": id0}}}),
+            ),
+            (
+                4,
+                "Moved",
+                json!({"part_number": pn1, "metadata": {METADATA_NAMESPACE: {"record_id": id0}}}),
+            ),
+        ],
+    );
+    ok(host.run("refresh", json!({})));
+    let rows = part_rows(&host);
+    assert_eq!(rows[0][3], s::part_revision("02"));
+    assert_eq!(rows[1][1], pn0);
+    assert!(rows[1][3].contains(&s::part_mismatch(pn0)), "{rows:?}");
+}
+
+#[test]
+fn a_large_assembly_lists_a_capped_number_of_components() {
+    let (mut host, _) = registry();
+    open_design(&mut host, json!({}), json!({}));
+    let parts: Vec<(u64, String)> = (1..=150).map(|i| (i, format!("Part {i}"))).collect();
+    let parts: Vec<(u64, &str, Value)> = parts.iter().map(|(i, n)| (*i, n.as_str(), json!({}))).collect();
+    components(&mut host, &parts);
+    host.commands.clear();
+    ok(host.run("refresh", json!({})));
+    let rows = part_rows(&host);
+    assert_eq!(rows.len(), part_numbers_app::entries::design::MAX_PART_ROWS);
+    let shown = rows.len() - 1;
+    assert_eq!(rows[shown][0], s::parts_more(150 - shown));
+    let asked = host.commands.iter().filter(|(c, _)| c == "component.metadata").count();
+    assert_eq!(asked, part_numbers_app::entries::design::MAX_PARTS_CHECKED);
+}
+
+#[test]
+fn offline_the_components_tab_lists_numbers_without_checking() {
+    let mut host = FakeHost::new();
+    host.design_token = json!("design-1");
+    open_design(&mut host, json!({}), json!({}));
+    components(
+        &mut host,
+        &[(3, "Bracket", json!({"part_number": "ACME-7", "revision": "C"}))],
+    );
+    ok(host.run("refresh", json!({})));
+    assert_eq!(
+        part_rows(&host),
+        [["Bracket".to_owned(), "ACME-7".to_owned(), "C".to_owned(), String::new()]]
+    );
 }

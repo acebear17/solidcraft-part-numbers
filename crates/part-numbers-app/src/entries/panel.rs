@@ -7,6 +7,7 @@
 
 use std::collections::BTreeSet;
 
+use super::design;
 use super::{Effect, EntrySpec};
 use crate::host::{Cell, Datum, Host, HostError};
 use crate::owner::{self, Access};
@@ -317,9 +318,21 @@ pub fn render<H: Host>(store: &mut Store<'_, H>, known: Known) -> Result<Shown, 
         rows.push((s::STATUS_RESULTS, text.as_str()));
     }
     cells.item_values(ui::STATUS_BIND, &rows);
-    if let Some(design) = &known.design {
-        let rows: Vec<(&str, &str)> = design.iter().map(|(i, v)| (i.as_str(), v.as_str())).collect();
-        cells.item_values(ui::DESIGN_BIND, &rows);
+    let registry = matches!(state, State::Owner | State::ReadOnly);
+    let design = match known.design {
+        Some(rows) => rows,
+        None => design::auto_rows(store, registry),
+    };
+    let rows: Vec<(&str, &str)> = design.iter().map(|(i, v)| (i.as_str(), v.as_str())).collect();
+    cells.item_values(ui::DESIGN_BIND, &rows);
+    for (i, [component, pn, revision, result]) in design::part_rows(store, registry).iter().enumerate() {
+        let columns = [
+            ("component", component.as_str()),
+            ("pn", pn.as_str()),
+            ("revision", revision.as_str()),
+            ("result", result.as_str()),
+        ];
+        cells.row(ui::PARTS_BIND, i, format!("c{i}"), &columns);
     }
 
     store.host().set_panel(cells.0)?;

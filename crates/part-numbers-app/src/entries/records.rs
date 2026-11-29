@@ -113,7 +113,7 @@ pub(super) struct DesignInfo {
     pub record_id: Option<RecordId>,
 }
 
-fn text(value: &Value) -> Option<String> {
+pub(super) fn text(value: &Value) -> Option<String> {
     value
         .as_str()
         .map(str::trim)

@@ -262,7 +262,7 @@ SolidCraft plugins currently have no append, no create-if-absent, and writes are
 ### 9.1 Docked panel "Records"
 The panel is titled **Records**; the host already puts the plugin name in front of it. Tabs:
 - **Registry**: a search box over four sub-tabs: **Results**; **Filter**, with pick lists for type, status and project; **Record** (details and decode view); **History** (history and supersede chain). The `ui@0.1` form choice field has a fixed list in the manifest, and a panel event cannot open a dialog, so the filters are one-column tables built from the registry: "Any", every type in `config.json`, every status, and every project the records use (at most 100 each). Picking a row filters by it and ticks it; picking it again, or "Any", clears that filter. The active filters are also listed in the status table above the tabs. Offline, the type list comes from the cached rows and the project list only offers "Any". The sub-tabs keep each page short, because the host draws the panel without a scroll bar of its own.
-- **This design**: number, revision, status of the open design; warnings. Its components are not listed yet (§14).
+- **This design**: two sub-tabs. **Design**: number, revision and status of the open design, and its warnings. **Components**: each component's name, number and revision with the check result, problems first. It checks at most 100 components and lists at most 20 rows; a last row says how many more there are. Offline it lists the numbers without checking them.
 - **Settings**: the display name, then three sub-tabs: **Types** (types and prefixes, scheme and pattern), **Codes** (code lists) and **Other** (skip letters, file-name template). The tables are read-only; the settings entries (§9.4) change them.
 
 The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains are shown as indented tables.
@@ -271,7 +271,7 @@ The `ui@0.1` panel has no tree widget, so nested code lists and supersede chains
 Assign number · Assign numbers to all unnumbered parts · New revision · Release · Supersede… · Void… · Check this design against the registry · Import CSV… · Export… · Take over registry.
 
 ### 9.3 Live warnings
-A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, and the `ui@0.1` tabs widget has no on-open event, so the **This design** tab runs the check from its **Check design** button and shows the number, revision, status and warnings it found. Any other panel update clears that result; press the button again.
+A read-only `design.changed` listener checks the open design: missing number, superseded or obsolete part used, number not in registry. A listener cannot update the panel itself, and the `ui@0.1` tabs widget has no on-open event, so every panel update checks the open design and its components again (`document.inspect`, `component.list`, `component.metadata`, all read-only). The **Check design** button runs the same check on demand. Registry lookups need the registry folder; without it the tab shows only what the design itself holds.
 
 ### 9.4 Settings scope (Q41)
 - Shop settings (schemes, codes, types, prefixes, skip letters, digit count) live in `config.json`, so everyone using the registry shares them.
@@ -305,7 +305,7 @@ Decisions (Stage 6):
 | `permissions.files` | `registry`: read + write |
 | `permissions.clock` | required |
 | `permissions.command_groups` | `file` (Save As) |
-| `runtime.commands` | `document.metadata`, `document.metadata.set`, `document.metadata.remove`, `component.metadata`, `component.metadata.set`, `drawing.properties`, `drawing.properties.set`, `drawing.sheet.set`, `drawing.revision.add`, `assembly.bom`, `file.save_as` |
+| `runtime.commands` | `document.inspect`, `component.list`, `component.metadata`, `document.metadata.set`, `component.metadata.set`, `assembly.bom`, `drawing.sheet.set`, `drawing.revision.add`, `file.save_as` |
 | `listeners` | `design.changed` (read-only entry) |
 | Long operations | Import, export and bulk assign declared as `job: true` |
 | `updates` | `{"github": "acebear17/solidcraft-part-numbers"}` |
@@ -388,5 +388,5 @@ Verified in `tangency-labs/solidcraft` at commit `3e8251a5` (27 Nov 2026):
 3. **Unreliable-mount detection (multi-user mode)**: plugins cannot see the filesystem type. Needs either a host-provided capability check in the upstream file-API work, or a manual "this is a shared folder" setting.
 4. **Upstream file API** (`files.create-new`, `files.append`): separate piece of work; blocks multi-user mode only.
 5. ~~**Automated UI testing**~~: the control channel's `plugin.install` (with `dry_run`) and `ui.screenshot` work for this (`skills/testing/SKILL.md`). `solidcraft-cli plugin test` runs manifest cases against the real runtime.
-6. **Components on the This design tab**: the check covers the open design only; listing an assembly's components needs a read command that returns them with their properties.
+6. ~~**Components on the This design tab**~~: `component.list` and `component.metadata` give each component's number, revision and record link (§9.1).
 7. **Offline mode on the real host**: when the registry folder is gone, the host fails the whole run on the first refused folder read, so the cached copy (§6.6) is shown only by the fake host in tests. Needs the host to return the error to the plugin instead.

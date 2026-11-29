@@ -111,6 +111,24 @@ pub const STATUS_WORD_SUPERSEDED: &str = "superseded";
 pub const STATUS_WORD_OBSOLETE: &str = "obsolete";
 pub const STATUS_WORD_VOID: &str = "void";
 pub const CHECK_NONE: &str = "no revision";
+/// The Revision row's value when there is none.
+pub const CHECK_NO_REVISION: &str = "No revision";
+
+// What the Components tab says about one component.
+pub const PART_NO_NUMBER: &str = "No part number";
+pub const PART_NOT_LINKED: &str = "Not linked to the registry";
+
+pub fn part_mismatch(registry_pn: &str) -> String {
+    format!("Its registry record is {registry_pn}")
+}
+
+pub fn part_revision(registry: &str) -> String {
+    format!("The registry is at revision {registry}")
+}
+
+pub fn parts_more(n: usize) -> String {
+    format!("{n} more")
+}
 
 // Stage 6: CSV import and export (§10).
 pub const ERROR_IMPORT_MISSING: &str = "put the file to import in the registry folder as import.csv";
@@ -256,6 +274,9 @@ pub const TAB_REGISTRY: &str = "Registry";
 pub const TAB_THIS_DESIGN: &str = "This design";
 pub const TAB_SETTINGS: &str = "Settings";
 pub const BUTTON_CHECK_DESIGN: &str = "Check design";
+/// This design sub-tabs.
+pub const TAB_DESIGN: &str = "Design";
+pub const TAB_COMPONENTS: &str = "Components";
 /// Registry sub-tabs.
 pub const TAB_RESULTS: &str = "Results";
 pub const TAB_FILTER: &str = "Filter";
@@ -318,6 +339,9 @@ pub const NO: &str = "No";
 pub const DESIGN_WARNING: &str = "Warning";
 pub const DESIGN_RESULT: &str = "Result";
 pub const DESIGN_OK: &str = "No problems found";
+pub const DESIGN_NONE_OPEN: &str = "No design open";
+pub const COLUMN_COMPONENT: &str = "Component";
+pub const COLUMN_RESULT: &str = "Result";
 
 pub const DETAIL_PROJECT: &str = "Project";
 pub const DETAIL_MANUFACTURER: &str = "Manufacturer";

@@ -69,9 +69,12 @@ impl FakeHost {
 impl Host for FakeHost {
     fn command(&mut self, command: &str, args: &Value) -> Result<Value, HostError> {
         self.commands.push((command.to_owned(), args.clone()));
+        // A reply keyed "command#component" answers for that one component only.
+        let keyed = format!("{command}#{}", args["component"]);
         Ok(self
             .replies
-            .get(command)
+            .get(&keyed)
+            .or_else(|| self.replies.get(command))
             .cloned()
             .unwrap_or_else(|| Value::Object(Default::default())))
     }
