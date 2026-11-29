@@ -474,6 +474,7 @@ pub const BUTTON_CHECK_REGISTRY: &str = "Check registry";
 pub const CHECK_FINE: &str = "Registry looks fine.";
 pub const CHECK_TOO_LARGE: &str = "larger than 1 MiB";
 pub const ERROR_CHECK_OFFLINE: &str = "the registry folder cannot be reached, so it cannot be checked";
+pub const CHECK_INCOMPLETE: &str = "Registry too large to check at once; some files were not read.";
 
 /// A registry file the check could not read.
 pub fn check_bad_file(file: &str, reason: &str) -> String {

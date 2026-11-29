@@ -55,11 +55,16 @@ pub struct Scan {
     pub slots: Vec<SlotScan>,
     /// Files that could not be read, as [`Problem::BadFile`].
     pub bad_files: Vec<Problem>,
+    /// False when the scan stopped before reading every file. Links and index entries are then
+    /// not blamed on records that may sit in the files left unread.
+    pub complete: bool,
 }
 
 /// One thing wrong in the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
+    /// The scan stopped before reading every file.
+    Incomplete,
     BadFile { file: String, reason: String },
     DuplicateNumber(String),
     DuplicateId(RecordId),
@@ -89,6 +94,7 @@ impl Problem {
     /// The report line.
     pub fn line(&self) -> String {
         match self {
+            Self::Incomplete => s::CHECK_INCOMPLETE.into(),
             Self::BadFile { file, reason } => s::check_bad_file(file, reason),
             Self::DuplicateNumber(pn) => s::check_duplicate_number(pn),
             Self::DuplicateId(id) => s::check_duplicate_id(*id),
@@ -119,9 +125,14 @@ fn index_file(slot: u64, pn: &str) -> String {
     slot_path(slot, &index_path(bucket_of(pn)))
 }
 
-/// Every problem in `scan`, bad files first, then numbers, shares, counters, links and the index.
+/// Every problem in `scan`: a partial scan first, then bad files, numbers, shares, counters,
+/// links and the index.
 pub fn check(scan: &Scan) -> Vec<Problem> {
-    let mut out = scan.bad_files.clone();
+    let mut out = Vec::new();
+    if !scan.complete {
+        out.push(Problem::Incomplete);
+    }
+    out.extend(scan.bad_files.iter().cloned());
     let all: Vec<(&SlotScan, &Record)> = scan
         .slots
         .iter()
@@ -133,7 +144,9 @@ pub fn check(scan: &Scan) -> Vec<Problem> {
     duplicates(&all, &mut out);
     shares_and_counters(scan, &mut out);
     let by_id: BTreeMap<RecordId, &Record> = all.iter().map(|(_, r)| (r.id, *r)).collect();
-    links(&all, &by_id, &unreadable, &mut out);
+    if scan.complete {
+        links(&all, &by_id, &unreadable, &mut out);
+    }
     loops(&by_id, &mut out);
     index(scan, &mut out);
     out
@@ -305,7 +318,7 @@ fn loops(by_id: &BTreeMap<RecordId, &Record>, out: &mut Vec<Problem>) {
 fn index(scan: &Scan, out: &mut Vec<Problem>) {
     for slot in &scan.slots {
         let ids: BTreeMap<RecordId, &str> = slot.records.iter().map(|r| (r.id, r.pn.as_str())).collect();
-        for (pn, id) in &slot.index {
+        for (pn, id) in slot.index.iter().filter(|_| scan.complete) {
             let found = ids.get(id).is_some_and(|p| p == pn);
             if !found && !slot.bad_shards.contains(&shard_of(*id)) {
                 out.push(Problem::IndexWithoutRecord {
@@ -390,6 +403,7 @@ mod tests {
             config: Some(Config::new()),
             slots: vec![slot(0, Block::WHOLE, records)],
             bad_files: vec![],
+            complete: true,
         }
     }
 
@@ -409,6 +423,7 @@ mod tests {
             config: Some(config),
             slots,
             bad_files: vec![],
+            complete: true,
         }
     }
 
@@ -594,5 +609,15 @@ mod tests {
         let out = lines(&scan);
         assert_eq!(out.len(), MAX_LINES + 1);
         assert_eq!(out[MAX_LINES], "50 more problems not shown");
+    }
+
+    #[test]
+    fn a_partial_scan_says_so_and_blames_nothing_unread() {
+        let mut a = record(0, 1);
+        a.supersession.superseded_by.push(link(7));
+        let mut scan = single(vec![a]);
+        scan.slots[0].index.insert("PRT-00009".into(), 9);
+        scan.complete = false;
+        assert_eq!(lines(&scan), [s::CHECK_INCOMPLETE]);
     }
 }
