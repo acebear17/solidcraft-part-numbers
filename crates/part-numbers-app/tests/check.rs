@@ -81,6 +81,7 @@ mod helpers {
         .unwrap();
         let owner_user = std::mem::replace(&mut host.user, member_user);
         host.design_token = json!("design-2");
+        host.replies.insert("document.inspect".into(), json!({"metadata": {}}));
         assert_eq!(host.run("assign", json!({})).unwrap()["pn"], "PRT-50000");
         let member_user = std::mem::take(&mut host.user);
         (host, owner_user, member_user)
