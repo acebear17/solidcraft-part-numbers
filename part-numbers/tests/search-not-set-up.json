@@ -1,0 +1,15 @@
+{
+  "entry": "search",
+  "description": "Searching an empty folder finds nothing and says it is not set up.",
+  "params": {
+    "query": "bracket"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "registry": "not_set_up",
+        "results": 0
+      }
+    }
+  }
+}

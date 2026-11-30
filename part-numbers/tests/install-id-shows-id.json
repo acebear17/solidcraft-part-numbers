@@ -1,0 +1,7 @@
+{
+  "entry": "install-id",
+  "description": "Shows this install's ID without a registry, for the owner to add it as a member.",
+  "params": {},
+  "grants": {},
+  "expect": {"reply": {"result": {}}}
+}

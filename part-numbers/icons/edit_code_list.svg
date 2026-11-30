@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Edit code list</title>
+  <defs><mask id="pn-edit_code_list-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path d="M0 0L64 0L64 64L0 64Z" fill="white"/><path d="M41.5 50.5L42.5 47L49 40.5L51.5 43L45 49.5Z" fill="none" stroke="black" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></mask></defs>
+  <path d="M13 8L36.5 8L43.5 15L43.5 50.5Q43.5 55 39 55L13 55Q8.5 55 8.5 50.5L8.5 12.5Q8.5 8 13 8Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_code_list-cut)"/>
+  <path d="M36.5 8L36.5 13.5Q36.5 15 38 15L43.5 15Z" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_code_list-cut)"/>
+  <path d="M14 22L16 22M14 30L16 30M14 38L16 38" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_code_list-cut)"/>
+  <path d="M21 22L36 22M24 30L36 30M24 38L36 38" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_code_list-cut)"/>
+  <circle cx="46" cy="46" r="11" fill="#236ead" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-edit_code_list-cut)"/>
+</svg>

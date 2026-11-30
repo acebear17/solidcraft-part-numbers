@@ -1,0 +1,1 @@
+{ "schema_version": 1, "book": { "schemes": [] }, "types": [{ "key": "part", "name": "Part", "prefix": "PRT", "has_file": true, "revisions": true, "enabled": true, "scheme": "Missing" }] }

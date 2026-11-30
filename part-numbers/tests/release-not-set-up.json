@@ -1,0 +1,6 @@
+{
+  "entry": "release",
+  "description": "An empty registry folder releases nothing.",
+  "params": {"pn": "P-000001"},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

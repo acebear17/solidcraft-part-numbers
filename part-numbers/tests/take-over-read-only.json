@@ -1,0 +1,7 @@
+{
+  "entry": "take-over",
+  "description": "Taking over makes this install the owner.",
+  "params": {"confirm": true, "display_name": "Robin Example"},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"reply": {"result": {"registry": "owner", "display_name": "Robin Example"}}, "files": ["registry/owner.json"]}
+}

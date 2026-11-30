@@ -1,0 +1,1 @@
+{ "schema_version": 1, "shard": 0, "records": [{ "id": 1, "pn": "PRT-00002", "type": "part", "scheme": { "name": "Simple", "version": 1 }, "segments": ["PRT", "-", "00002"], "status": "active" }, { "id": 0, "pn": "PRT-00001", "type": "part", "scheme": { "name": "Simple", "version": 1 }, "segments": ["PRT", "-", "00001"], "status": "active" }] }

@@ -1,0 +1,6 @@
+{
+  "entry": "supersede",
+  "description": "An empty registry folder links nothing.",
+  "params": {"old": ["P-000001"], "new": ["P-000002"]},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

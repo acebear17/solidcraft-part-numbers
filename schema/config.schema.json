@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "config.schema.json",
+  "title": "registry/config.json",
+  "description": "Registry settings: numbering schemes, code lists, record types and revision rules (spec 6.1). Version 2 adds the shared section (spec 6.5); the decoder pairs the two.",
+  "type": "object",
+  "properties": {
+    "schema_version": { "enum": [1, 2] },
+    "book": { "$ref": "#/$defs/book" },
+    "types": { "type": "array", "items": { "$ref": "#/$defs/record_type" } },
+    "revisions": {
+      "type": "object",
+      "properties": { "skip": { "type": "string", "pattern": "^[A-Z]*$" } },
+      "required": ["skip"],
+      "additionalProperties": false
+    },
+    "save_as_template": { "type": "string" },
+    "shared": { "$ref": "#/$defs/shared" }
+  },
+  "required": ["schema_version", "book", "types"],
+  "additionalProperties": false,
+  "$defs": {
+    "shared": {
+      "description": "Shares are thousandths of every number range and of the record ids. The owner holds [0, owner_end); members follow in slot order. Append-only.",
+      "type": "object",
+      "properties": {
+        "owner_end": { "type": "integer", "minimum": 1, "maximum": 999 },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slot": { "type": "integer", "minimum": 1 },
+              "install_id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+              "name": { "type": "string", "minLength": 1 },
+              "first": { "type": "integer", "minimum": 1, "maximum": 999 },
+              "end": { "type": "integer", "minimum": 2, "maximum": 1000 },
+              "retired": { "type": "boolean" }
+            },
+            "required": ["slot", "install_id", "name", "first", "end"],
+            "additionalProperties": false
+          }
+        },
+        "reserved": { "type": "integer", "minimum": 0, "maximum": 1000 }
+      },
+      "required": ["owner_end"],
+      "additionalProperties": false
+    },
+    "book": {
+      "type": "object",
+      "properties": {
+        "schemes": { "type": "array", "items": { "$ref": "#/$defs/scheme" } },
+        "code_lists": { "type": "array", "items": { "$ref": "#/$defs/code_list" } }
+      },
+      "required": ["schemes"],
+      "additionalProperties": false
+    },
+    "scheme": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "version": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "segments": { "type": "array", "items": { "$ref": "#/$defs/segment" } },
+        "counter": { "enum": ["shared", "per_code"] }
+      },
+      "required": ["name", "version", "segments"],
+      "additionalProperties": false
+    },
+    "segment": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "fixed" }, "text": { "type": "string" } },
+          "required": ["kind", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "code" }, "list": { "type": "string" } },
+          "required": ["kind", "list"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "sub_code" } },
+          "required": ["kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "seq" },
+            "digits": { "type": "integer", "minimum": 0, "maximum": 255 }
+          },
+          "required": ["kind", "digits"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "field" },
+            "field": { "enum": ["type", "project", "year"] }
+          },
+          "required": ["kind", "field"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "kind": { "const": "free" }, "rule": { "$ref": "#/$defs/free_rule" } },
+          "required": ["kind", "rule"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "check" },
+            "method": { "enum": ["luhn", "mod11"] }
+          },
+          "required": ["kind", "method"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "free_rule": {
+      "type": "object",
+      "properties": {
+        "min": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "max": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "chars": { "enum": ["letters", "digits", "both"] },
+        "regex": { "type": "string", "maxLength": 256 }
+      },
+      "required": ["min", "max", "chars"],
+      "additionalProperties": false
+    },
+    "code_list": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "codes": { "type": "array", "items": { "$ref": "#/$defs/code" } }
+      },
+      "required": ["name", "codes"],
+      "additionalProperties": false
+    },
+    "code": {
+      "type": "object",
+      "properties": {
+        "value": { "type": "string", "pattern": "^[A-Z0-9]{1,8}$" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "enum": ["active", "retired"] },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/code" } }
+      },
+      "required": ["value", "description"],
+      "additionalProperties": false
+    },
+    "record_type": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "name": { "type": "string" },
+        "prefix": { "type": "string" },
+        "has_file": { "type": "boolean" },
+        "revisions": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "scheme": { "type": "string" }
+      },
+      "required": ["key", "name", "prefix", "has_file", "revisions", "enabled", "scheme"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "entry": "edit-record",
+  "description": "A folder another install owns edits nothing here.",
+  "params": {"pn": "P-000001", "description": "Bracket"},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns"}
+}

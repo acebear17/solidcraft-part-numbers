@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Check design</title>
+  <defs><mask id="pn-check_design-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><path d="M0 0L64 0L64 64L0 64Z" fill="white"/><path d="M41 46.5L44.5 50L51 42.5" fill="none" stroke="black" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></mask></defs>
+  <path d="M25 5L44 15L25 25L6 15Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-check_design-cut)"/>
+  <path d="M6 15L25 25L25 47L6 37Z" fill="#b8c3cf" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-check_design-cut)"/>
+  <path d="M44 15L25 25L25 47L44 37Z" fill="#e2e8ef" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-check_design-cut)"/>
+  <path d="M10 20L21 25.8" fill="none" stroke="#236ead" stroke-width="4.25" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-check_design-cut)"/>
+  <circle cx="46" cy="46" r="11" fill="#236ead" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" mask="url(#pn-check_design-cut)"/>
+</svg>

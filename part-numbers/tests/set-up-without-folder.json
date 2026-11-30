@@ -1,0 +1,7 @@
+{
+  "entry": "set-up",
+  "description": "Without the registry folder grant nothing is written.",
+  "params": {"display_name": "Robin Example"},
+  "grants": {},
+  "expect": {"error": "permission_denied"}
+}

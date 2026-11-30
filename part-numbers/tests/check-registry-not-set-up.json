@@ -1,0 +1,6 @@
+{
+  "entry": "check-registry",
+  "description": "An empty registry folder cannot be checked.",
+  "params": {},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

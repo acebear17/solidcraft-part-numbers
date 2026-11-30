@@ -1,0 +1,6 @@
+{
+  "entry": "set-up",
+  "description": "Setting up claims the empty folder for this install.",
+  "params": {"display_name": "Robin Example"},
+  "expect": {"reply": {"result": {"registry": "owner", "display_name": "Robin Example"}}, "files": ["registry/owner.json", "registry/config.json"]}
+}

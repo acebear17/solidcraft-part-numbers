@@ -1,0 +1,12 @@
+{
+  "entry": "edit-scheme",
+  "description": "Schemes need a registry.",
+  "params": {
+    "name": "Simple",
+    "digits": 6
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "set up the registry first"
+  }
+}

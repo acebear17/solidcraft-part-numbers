@@ -1,0 +1,13 @@
+{
+  "entry": "edit-types",
+  "description": "Types need a registry.",
+  "params": {
+    "key": "fixture",
+    "name": "Fixture",
+    "prefix": "FIX"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "set up the registry first"
+  }
+}

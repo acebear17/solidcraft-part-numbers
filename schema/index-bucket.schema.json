@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "index-bucket.schema.json",
+  "title": "registry/index/XX.json",
+  "description": "One of 256 index buckets: part number to internal record id, bucketed by FNV-1a of the part number (spec 6.1).",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "bucket": { "type": "integer", "minimum": 0, "maximum": 255 },
+    "entries": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 999999 }
+    }
+  },
+  "required": ["schema_version", "bucket", "entries"],
+  "additionalProperties": false
+}

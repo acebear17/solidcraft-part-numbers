@@ -1,0 +1,7 @@
+{
+  "entry": "share-registry",
+  "description": "Only the install that owns the registry can share it.",
+  "params": {"share": 50},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/acme-registry"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns this registry"}
+}

@@ -1,0 +1,6 @@
+{
+  "entry": "take-over",
+  "description": "There is nothing to take over in an empty folder.",
+  "params": {"confirm": true, "display_name": "Robin Example"},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

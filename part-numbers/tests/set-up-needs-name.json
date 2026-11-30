@@ -1,0 +1,6 @@
+{
+  "entry": "set-up",
+  "description": "A blank name is refused.",
+  "params": {"display_name": "   "},
+  "expect": {"error": "invalid_input", "message": "display name"}
+}

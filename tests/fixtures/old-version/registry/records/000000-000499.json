@@ -1,0 +1,73 @@
+{
+  "schema_version": 0,
+  "shard": 0,
+  "records": [
+    {
+      "id": 0,
+      "pn": "PRT-00001",
+      "type": "part",
+      "scheme": { "name": "Simple", "version": 1 },
+      "segments": ["PRT", "-", "00001"],
+      "description": "ACME mounting bracket",
+      "project": "ACME-1",
+      "revision": "A",
+      "status": "superseded",
+      "file_ref": "brackets/PRT-00001.scpart",
+      "supersession": {
+        "superseded_by": [
+          {
+            "id": 1,
+            "interchangeability": "one_way",
+            "reason": "Thicker plate",
+            "at_ms": 1767312000000,
+            "by": "Robin Example",
+            "use_old_stock_first": true
+          }
+        ]
+      },
+      "history": [
+        { "action": "issued", "at_ms": 1767225600000, "by": "Robin Example" },
+        { "action": "released", "at_ms": 1767229200000, "by": "Robin Example", "note": "First release" },
+        { "action": "superseded", "at_ms": 1767312000000, "by": "Robin Example" }
+      ]
+    },
+    {
+      "id": 1,
+      "pn": "PRT-00002",
+      "type": "part",
+      "scheme": { "name": "Simple", "version": 1 },
+      "segments": ["PRT", "-", "00002"],
+      "description": "ACME mounting bracket, 4 mm",
+      "revision": "01",
+      "status": "active",
+      "supersession": {
+        "supersedes": [
+          {
+            "id": 0,
+            "interchangeability": "one_way",
+            "reason": "Thicker plate",
+            "at_ms": 1767312000000,
+            "by": "Robin Example",
+            "use_old_stock_first": true
+          }
+        ]
+      },
+      "history": [
+        { "action": "issued", "at_ms": 1767312000000, "by": "Robin Example" },
+        { "action": "supersedes", "at_ms": 1767312000000, "by": "Robin Example" }
+      ]
+    },
+    {
+      "id": 2,
+      "pn": "PUR-00001",
+      "type": "purchased",
+      "scheme": { "name": "Simple", "version": 1 },
+      "segments": ["PUR", "-", "00001"],
+      "description": "M6 hex bolt",
+      "status": "active",
+      "manufacturer": "ACME Fasteners",
+      "mpn": "ACME-M6-20",
+      "supplier": "ACME Supply"
+    }
+  ]
+}

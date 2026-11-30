@@ -1,0 +1,7 @@
+{
+  "entry": "release",
+  "description": "A folder another install owns releases nothing here.",
+  "params": {"pn": "P-000001"},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns"}
+}

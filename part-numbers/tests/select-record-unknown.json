@@ -1,0 +1,21 @@
+{
+  "entry": "select-record",
+  "description": "An id the registry does not hold is refused.",
+  "grants": {
+    "folders": [
+      {
+        "name": "registry",
+        "read": true,
+        "write": true,
+        "from": "fixtures/acme-registry"
+      }
+    ]
+  },
+  "params": {
+    "id": "99"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "no such record"
+  }
+}

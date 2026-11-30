@@ -1,0 +1,6 @@
+{
+  "entry": "add-member",
+  "description": "Members need a registry.",
+  "params": {"install_id": "0123456789abcdef0123456789abcdef", "name": "ACME bench 2", "share": 10},
+  "expect": {"error": "invalid_input", "message": "set up the registry first"}
+}

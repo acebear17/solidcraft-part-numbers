@@ -1,0 +1,23 @@
+[package]
+name = "part-numbers-plugin"
+description = "The SolidCraft component: adapts the WIT imports to part-numbers-app's Host."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+part-numbers-app = { path = "../part-numbers-app" }
+part-numbers-core = { path = "../part-numbers-core" }
+serde_json.workspace = true
+wit-bindgen = "0.63"
+
+# Not `lints.workspace`: wit-bindgen generates unsafe code, which the workspace forbids.
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"

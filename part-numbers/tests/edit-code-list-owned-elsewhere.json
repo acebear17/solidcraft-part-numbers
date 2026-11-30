@@ -1,0 +1,24 @@
+{
+  "entry": "edit-code-list",
+  "description": "Code lists of a registry another install owns cannot change.",
+  "grants": {
+    "folders": [
+      {
+        "name": "registry",
+        "read": true,
+        "write": true,
+        "from": "fixtures/acme-registry"
+      }
+    ]
+  },
+  "params": {
+    "list": "Area",
+    "code": "40",
+    "parent": "ME",
+    "description": "Housings"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "another install owns this registry"
+  }
+}

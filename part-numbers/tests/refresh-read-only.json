@@ -1,0 +1,6 @@
+{
+  "entry": "refresh",
+  "description": "A folder another install set up is read-only here.",
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"reply": {"result": {"registry": "read_only"}}}
+}

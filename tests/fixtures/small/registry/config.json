@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "book": {
+    "schemes": [
+      {
+        "name": "Simple",
+        "version": 1,
+        "segments": [
+          { "kind": "field", "field": "type" },
+          { "kind": "fixed", "text": "-" },
+          { "kind": "seq", "digits": 5 }
+        ],
+        "counter": "shared"
+      }
+    ],
+    "code_lists": [
+      {
+        "name": "Area",
+        "codes": [
+          {
+            "value": "ME",
+            "description": "Mechanical",
+            "children": [{ "value": "10", "description": "Fasteners" }]
+          },
+          { "value": "PK", "description": "Packaging", "notes": "ACME shipping only", "status": "retired" }
+        ]
+      }
+    ]
+  },
+  "types": [
+    {
+      "key": "part",
+      "name": "Part",
+      "prefix": "PRT",
+      "has_file": true,
+      "revisions": true,
+      "enabled": true,
+      "scheme": "Simple"
+    },
+    {
+      "key": "purchased",
+      "name": "Purchased",
+      "prefix": "PUR",
+      "has_file": false,
+      "revisions": false,
+      "enabled": true,
+      "scheme": "Simple"
+    }
+  ],
+  "revisions": { "skip": "IOQSXZ" },
+  "save_as_template": "{pn}_{rev}"
+}

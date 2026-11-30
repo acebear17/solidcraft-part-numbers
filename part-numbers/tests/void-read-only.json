@@ -1,0 +1,7 @@
+{
+  "entry": "void",
+  "description": "A folder another install owns voids nothing here.",
+  "params": {"pn": "P-000001", "reason": "Typo"},
+  "grants": {"folders": [{"name": "registry", "read": true, "write": true, "from": "fixtures/other-owner"}]},
+  "expect": {"error": "invalid_input", "message": "another install owns"}
+}

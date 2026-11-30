@@ -1,0 +1,1571 @@
+{
+  "id": "part-numbers",
+  "name": "Part Numbers",
+  "version": "0.1.0",
+  "min_host_version": "0.51.2",
+  "description": "Gives parts, assemblies and drawings unique part numbers from a registry kept in a folder you choose.",
+  "capabilities": [
+    "commands@0.2",
+    "ui@0.1",
+    "user-storage@0.1",
+    "forms@0.1",
+    "dialog@0.1",
+    "design@0.1"
+  ],
+  "optional_capabilities": [
+    "host@0.1"
+  ],
+  "runtime": {
+    "module": "part-numbers.wasm",
+    "commands": [
+      "plugin.preview",
+      "document.inspect",
+      "component.list",
+      "component.metadata",
+      "document.metadata.set",
+      "component.metadata.set",
+      "assembly.bom",
+      "drawing.sheet.set",
+      "drawing.revision.add",
+      "file.save_as"
+    ],
+    "entries": [
+      {
+        "name": "refresh",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Refresh panel"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Records"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/refresh.svg",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "set-up",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Set up registry"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/set_up.svg",
+          "type": "object",
+          "required": [
+            "display_name"
+          ],
+          "properties": {
+            "display_name": {
+              "type": "string",
+              "title": "Your name",
+              "description": "Shown on the numbers you create.",
+              "default": ""
+            },
+            "new_registry": {
+              "type": "boolean",
+              "title": "Start a new registry",
+              "description": "Only needed when this computer has used another registry."
+            }
+          }
+        }
+      },
+      {
+        "name": "search",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Search"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/search.svg",
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "title": "Search"
+            },
+            "type": {
+              "type": "string",
+              "title": "Type"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            }
+          }
+        }
+      },
+      {
+        "name": "select-record",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Show record"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/show_record.svg",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Record"
+            }
+          }
+        }
+      },
+      {
+        "name": "set-display-name",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Set display name"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/display_name.svg",
+          "type": "object",
+          "properties": {
+            "display_name": {
+              "type": "string",
+              "title": "Your name"
+            }
+          }
+        }
+      },
+      {
+        "name": "save-settings",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Registry settings"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/save_settings.svg",
+          "type": "object",
+          "properties": {
+            "skip_letters": {
+              "type": "string",
+              "title": "Letters to skip in revisions"
+            },
+            "save_as_template": {
+              "type": "string",
+              "title": "Save As file name template"
+            }
+          }
+        }
+      },
+      {
+        "name": "edit-scheme",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit scheme"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/edit_scheme.svg",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Scheme"
+            },
+            "digits": {
+              "type": "integer",
+              "title": "Digits"
+            },
+            "counter": {
+              "type": "string",
+              "title": "Counter"
+            }
+          }
+        }
+      },
+      {
+        "name": "edit-code-list",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit code list"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/edit_code_list.svg",
+          "type": "object",
+          "properties": {
+            "list": {
+              "type": "string",
+              "title": "Code list"
+            },
+            "code": {
+              "type": "string",
+              "title": "Code"
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "notes": {
+              "type": "string",
+              "title": "Notes"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            },
+            "parent": {
+              "type": "string",
+              "title": "Parent code"
+            }
+          }
+        }
+      },
+      {
+        "name": "edit-types",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit types"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/edit_types.svg",
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "title": "Key"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "prefix": {
+              "type": "string",
+              "title": "Prefix"
+            },
+            "scheme": {
+              "type": "string",
+              "title": "Scheme"
+            },
+            "enabled": {
+              "type": "boolean",
+              "title": "Enabled"
+            },
+            "has_file": {
+              "type": "boolean",
+              "title": "Has a file"
+            },
+            "revisions": {
+              "type": "boolean",
+              "title": "Revisions"
+            }
+          }
+        }
+      },
+      {
+        "name": "assign",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Assign number"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Assign"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/assign.svg",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Record type",
+              "description": "part, assembly, drawing, purchased or document."
+            },
+            "scheme": {
+              "type": "string",
+              "title": "Scheme",
+              "description": "Leave empty for the record type's scheme."
+            },
+            "codes": {
+              "type": "array",
+              "title": "Codes",
+              "items": {
+                "type": "string"
+              }
+            },
+            "free": {
+              "type": "array",
+              "title": "Free entry",
+              "items": {
+                "type": "string"
+              }
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Type a number by hand, or leave empty to get the next one."
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "save_as": {
+              "type": "boolean",
+              "title": "Save a copy named after the number"
+            },
+            "confirm": {
+              "type": "boolean",
+              "title": "Assign anyway",
+              "description": "Assign even if it looks like a record already in the registry."
+            }
+          }
+        }
+      },
+      {
+        "name": "assign-all",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Assign numbers to all components"
+          }
+        ],
+        "job": true,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/assign_all.svg",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Record type",
+              "description": "part, assembly, drawing, purchased or document."
+            },
+            "scheme": {
+              "type": "string",
+              "title": "Scheme",
+              "description": "Leave empty for the record type's scheme."
+            },
+            "codes": {
+              "type": "array",
+              "title": "Codes",
+              "items": {
+                "type": "string"
+              }
+            },
+            "free": {
+              "type": "array",
+              "title": "Free entry",
+              "items": {
+                "type": "string"
+              }
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "components": {
+              "type": "array",
+              "title": "Components",
+              "items": {
+                "type": "integer"
+              },
+              "description": "Leave empty for every component without a number."
+            },
+            "confirm": {
+              "type": "boolean",
+              "title": "Assign anyway",
+              "description": "Assign even if it looks like a record already in the registry."
+            }
+          }
+        }
+      },
+      {
+        "name": "revise",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Revise"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Revise"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/revise.svg",
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            }
+          }
+        }
+      },
+      {
+        "name": "release",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Release"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Release"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/release.svg",
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "sheet": {
+              "type": "string",
+              "title": "Drawing sheet",
+              "description": "Fill this sheet's title block and add a revision row."
+            },
+            "note": {
+              "type": "string",
+              "title": "Revision note"
+            }
+          }
+        }
+      },
+      {
+        "name": "supersede",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Supersede"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/supersede.svg",
+          "type": "object",
+          "required": [
+            "old",
+            "new"
+          ],
+          "properties": {
+            "old": {
+              "type": "array",
+              "title": "Old part numbers",
+              "items": {
+                "type": "string"
+              }
+            },
+            "new": {
+              "type": "array",
+              "title": "New part numbers",
+              "items": {
+                "type": "string"
+              }
+            },
+            "interchangeability": {
+              "type": "string",
+              "title": "Interchangeable",
+              "enum": [
+                "two_way",
+                "one_way",
+                "none"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason"
+            },
+            "use_old_stock_first": {
+              "type": "boolean",
+              "title": "Use up old stock first"
+            }
+          }
+        }
+      },
+      {
+        "name": "obsolete",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Mark obsolete"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/obsolete.svg",
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "note": {
+              "type": "string",
+              "title": "Note"
+            }
+          }
+        }
+      },
+      {
+        "name": "void",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Void"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/void.svg",
+          "type": "object",
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason"
+            }
+          }
+        }
+      },
+      {
+        "name": "take-over",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Take over registry"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/take_over.svg",
+          "type": "object",
+          "required": [
+            "confirm"
+          ],
+          "properties": {
+            "confirm": {
+              "type": "boolean",
+              "title": "Make the other install read-only"
+            },
+            "display_name": {
+              "type": "string",
+              "title": "Your name",
+              "description": "Shown on the numbers you create."
+            }
+          }
+        }
+      },
+      {
+        "name": "edit-record",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Edit record"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/edit_record.svg",
+          "type": "object",
+          "properties": {
+            "pn": {
+              "type": "string",
+              "title": "Part number",
+              "description": "Leave empty for the open design's number."
+            },
+            "description": {
+              "type": "string",
+              "title": "Description"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "manufacturer": {
+              "type": "string",
+              "title": "Manufacturer"
+            },
+            "mpn": {
+              "type": "string",
+              "title": "Manufacturer part number"
+            },
+            "supplier": {
+              "type": "string",
+              "title": "Supplier"
+            },
+            "file_ref": {
+              "type": "string",
+              "title": "File",
+              "description": "A path inside the registry folder."
+            }
+          }
+        }
+      },
+      {
+        "name": "check-design",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Check design"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "Check"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/check_design.svg",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "fix-from-registry",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Fix from registry"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/fix_from_registry.svg",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "import-csv",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Import CSV"
+          }
+        ],
+        "job": true,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/import_csv.svg",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "export-csv",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Export registry CSV"
+          }
+        ],
+        "job": true,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/export_csv.svg",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "export-bom",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Export BOM"
+          },
+          {
+            "kind": "ribbon",
+            "name": "Manage",
+            "label": "BOM"
+          }
+        ],
+        "job": true,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/export_bom.svg",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "share-registry",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Share registry"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/share_registry.svg",
+          "type": "object",
+          "required": [
+            "share"
+          ],
+          "properties": {
+            "share": {
+              "type": "integer",
+              "title": "Your share, in percent",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "add-member",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Add member"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/add_member.svg",
+          "type": "object",
+          "required": [
+            "install_id",
+            "name",
+            "share"
+          ],
+          "properties": {
+            "install_id": {
+              "type": "string",
+              "title": "Install ID"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "share": {
+              "type": "integer",
+              "title": "Share, in percent",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "retire-member",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Retire member"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/retire_member.svg",
+          "type": "object",
+          "required": [
+            "slot",
+            "confirm"
+          ],
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "title": "Slot",
+              "minimum": 1
+            },
+            "confirm": {
+              "type": "boolean",
+              "title": "Retire for good"
+            }
+          }
+        }
+      },
+      {
+        "name": "install-id",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Show install ID"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/install_id.svg",
+          "type": "object"
+        }
+      },
+      {
+        "name": "check-registry",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Check registry"
+          }
+        ],
+        "input_schema": {
+          "x-solidcraft-icon": "icons/check_registry.svg",
+          "type": "object"
+        }
+      },
+      {
+        "name": "select-member",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Pick member"
+          }
+        ],
+        "model_group": false,
+        "input_schema": {
+          "x-solidcraft-icon": "icons/pick_member.svg",
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "title": "Slot",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    ],
+    "ribbon_groups": [
+      {
+        "label": "Part",
+        "icon": "icons/part_number.svg",
+        "entries": [
+          "assign",
+          "assign-all",
+          "edit-record",
+          "revise",
+          "release",
+          "supersede",
+          "obsolete",
+          "void"
+        ]
+      },
+      {
+        "label": "Setup",
+        "icon": "icons/registry.svg",
+        "entries": [
+          "refresh",
+          "set-up",
+          "take-over",
+          "save-settings",
+          "edit-types",
+          "edit-scheme",
+          "edit-code-list",
+          "share-registry",
+          "add-member",
+          "retire-member",
+          "install-id",
+          "check-registry"
+        ]
+      },
+      {
+        "label": "CSV",
+        "icon": "icons/import_export.svg",
+        "entries": [
+          "import-csv",
+          "export-csv",
+          "export-bom"
+        ]
+      }
+    ],
+    "ui": {
+      "ui_version": 1,
+      "panels": [
+        {
+          "id": "part-numbers",
+          "title": "Records",
+          "zones": [
+            "right",
+            "left"
+          ],
+          "layout": {
+            "root": 0,
+            "nodes": [
+              {
+                "widget": {
+                  "group": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Refresh",
+                      "entry": "refresh"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/status",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Registry",
+                      "child": 4
+                    },
+                    {
+                      "label": "This design",
+                      "child": 5
+                    },
+                    {
+                      "label": "Settings",
+                      "child": 6
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    7,
+                    8
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    9,
+                    27
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    29,
+                    34,
+                    11,
+                    26
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/search",
+                    "fields": [
+                      {
+                        "key": "query",
+                        "label": "  Search",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": "search"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Results",
+                      "child": 15
+                    },
+                    {
+                      "label": "Filter",
+                      "child": 16
+                    },
+                    {
+                      "label": "Record",
+                      "child": 17
+                    },
+                    {
+                      "label": "History",
+                      "child": 18
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Check design",
+                      "entry": "check-design"
+                    },
+                    {
+                      "label": "Fix from registry",
+                      "entry": "fix-from-registry"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/design",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/me",
+                    "fields": [
+                      {
+                        "key": "display_name",
+                        "label": "  Your name",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": "set-display-name"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/types",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "prefix",
+                        "label": "Prefix"
+                      },
+                      {
+                        "key": "scheme",
+                        "label": "Scheme"
+                      },
+                      {
+                        "key": "pattern",
+                        "label": "Pattern"
+                      },
+                      {
+                        "key": "enabled",
+                        "label": "On"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/codes",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "code",
+                        "label": "Code"
+                      },
+                      {
+                        "key": "description",
+                        "label": "Description"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Status"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/shop",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/results",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "pn",
+                        "label": "Number"
+                      },
+                      {
+                        "key": "type",
+                        "label": "Type"
+                      },
+                      {
+                        "key": "revision",
+                        "label": "Rev"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Status"
+                      },
+                      {
+                        "key": "description",
+                        "label": "Description"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "select-record"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    19,
+                    20,
+                    21
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    30,
+                    22,
+                    23
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    24,
+                    25
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/filter_type",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Type"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "search"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/filter_status",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Status"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "search"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/filter_project",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Project"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "search"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/details",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "item",
+                        "label": "Item"
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/decode",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "segment",
+                        "label": "Segment"
+                      },
+                      {
+                        "key": "text",
+                        "label": "Text"
+                      },
+                      {
+                        "key": "meaning",
+                        "label": "Meaning"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/history",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "date",
+                        "label": "Date"
+                      },
+                      {
+                        "key": "action",
+                        "label": "Action"
+                      },
+                      {
+                        "key": "by",
+                        "label": "By"
+                      },
+                      {
+                        "key": "note",
+                        "label": "Note"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/chain",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "pn",
+                        "label": "Number"
+                      },
+                      {
+                        "key": "revision",
+                        "label": "Rev"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Status"
+                      },
+                      {
+                        "key": "description",
+                        "label": "Description"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Types",
+                      "child": 12
+                    },
+                    {
+                      "label": "Codes",
+                      "child": 13
+                    },
+                    {
+                      "label": "Other",
+                      "child": 14
+                    },
+                    {
+                      "label": "Members",
+                      "child": 31
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Design",
+                      "child": 10
+                    },
+                    {
+                      "label": "Components",
+                      "child": 28
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/design_parts",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "component",
+                        "label": "Component"
+                      },
+                      {
+                        "key": "pn",
+                        "label": "Number"
+                      },
+                      {
+                        "key": "revision",
+                        "label": "Rev"
+                      },
+                      {
+                        "key": "result",
+                        "label": "Result"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Set up registry",
+                      "entry": "set-up"
+                    },
+                    {
+                      "label": "Check registry",
+                      "entry": "check-registry"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/selected",
+                    "fields": [
+                      {
+                        "key": "number",
+                        "label": "  Number",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": "refresh"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    32,
+                    33
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Retire member",
+                      "entry": "retire-member"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/members",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "slot",
+                        "label": "Slot"
+                      },
+                      {
+                        "key": "share",
+                        "label": "Share"
+                      },
+                      {
+                        "key": "used",
+                        "label": "Used"
+                      },
+                      {
+                        "key": "status",
+                        "label": "Status"
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "select-member"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/check",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "line",
+                        "label": "Last check"
+                      }
+                    ],
+                    "select": "none"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "limits": {
+      "fuel": 1000000000,
+      "memory_mib": 64,
+      "deadline_ms": 5000
+    },
+    "permissions": {
+      "files": [
+        {
+          "name": "registry",
+          "read": true,
+          "write": true
+        }
+      ],
+      "clock": true,
+      "command_groups": [
+        "file"
+      ]
+    }
+  },
+  "updates": {
+    "github": "acebear17/solidcraft-part-numbers"
+  }
+}

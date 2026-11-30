@@ -1,0 +1,25 @@
+{
+  "entry": "search",
+  "description": "Searching a registry another install owns works read-only.",
+  "grants": {
+    "folders": [
+      {
+        "name": "registry",
+        "read": true,
+        "write": true,
+        "from": "fixtures/acme-registry"
+      }
+    ]
+  },
+  "params": {
+    "query": "bolt"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "registry": "read_only",
+        "results": 1
+      }
+    }
+  }
+}
